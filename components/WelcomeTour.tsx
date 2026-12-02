@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
+import { MAX_TEAM_SIZE } from "@/lib/event";
 import { Badge } from "@/components/ui/badge";
 import { Cross2Icon, ArrowRightIcon, ArrowLeftIcon, CheckIcon } from "@radix-ui/react-icons";
 
@@ -35,7 +36,7 @@ const tourSteps = [
   {
     id: "teams",
     title: "👥 Form or join a team",
-    content: "Teams can have up to 4 members. A mix of roles is strongly encouraged!",
+    content: `Teams can have up to ${MAX_TEAM_SIZE} members. A mix of roles is strongly encouraged!`,
     action: "Next: Picking an idea",
     showProgress: true,
   },
