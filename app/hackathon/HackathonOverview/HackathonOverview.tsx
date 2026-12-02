@@ -158,7 +158,7 @@ function PhaseHero({
       );
       break;
     case "closed":
-      text = "Voting has closed. Winners, the judges' favourites and the special prize are announced on Monday.";
+      text = "Voting has closed. 1st place and the Judges' Choice award are announced on Monday.";
       actions = (
         <Button asChild className={primary}>
           <Link href="/hackathon/leaderboard">See the final results</Link>

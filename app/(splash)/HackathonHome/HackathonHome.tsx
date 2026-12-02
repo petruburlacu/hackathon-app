@@ -195,12 +195,15 @@ export const HackathonHome = () => {
             <InfoCard title="Vote">
               After the event, everyone at Opus 2 has a few days to review the
               submissions and vote for their favourites. You don&apos;t need to
-              be in a team, just sign in. Our judges vote too, and also pick
-              their own favourites, which may differ from the overall winners.
+              be in a team, just sign in. Our judges vote too, and also pick a
+              team for the Judges&apos; Choice award.
             </InfoCard>
             <InfoCard title="Prizes">
-              Prizes for the 🥇 1st, 🥈 2nd and 🥉 3rd placed teams, plus a ✨
-              special prize ✨ up for grabs 👀
+              Two prizes up for grabs:
+              <ul className="mt-2 space-y-1">
+                <li>🥇 1st place: the team with the most points</li>
+                <li>⚖️ Judges&apos; Choice: an award selected by our judges</li>
+              </ul>
             </InfoCard>
           </div>
         </Section>
