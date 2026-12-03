@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
@@ -8,46 +9,76 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errorMessage";
 import {
+  BUILT_FROM_SCRATCH,
+  BUILT_FROM_SCRATCH_LABELS,
+  CHECK_SECTIONS,
+  CONCERN_LEVELS,
   CORE_CRITERIA,
   LEVEL_NAMES,
-  MARKET_NOTES,
   MAX_CORE_TOTAL,
   MAX_NOTE_LENGTH,
+  ORIGINALITY_CHECK,
   SCORE_VALUES,
-  TECHNICAL_CRITERION,
+  coreTotal,
+  sectionDeduction,
+  totalDeduction,
+  type BuiltFromScratch,
+  type CheckEntry,
+  type CheckSection,
+  type CoreCriterionKey,
   type Criterion,
-  type CriterionKey,
-  type MarketNoteKey,
 } from "@/lib/judging";
 import { cn } from "@/lib/utils";
 
-type Draft = Partial<Record<CriterionKey, number>> &
-  Partial<Record<MarketNoteKey | "comments", string>>;
+type CheckDraft = { deduction?: number; note?: string };
+
+type Draft = {
+  core: Partial<Record<CoreCriterionKey, number>>;
+  checks: Record<string, CheckDraft>;
+  builtFromScratch?: BuiltFromScratch;
+  comments?: string;
+};
 
 function draftFrom(score: Doc<"judgeScores"> | null): Draft {
-  if (!score) return {};
+  if (!score) return { core: {}, checks: {} };
   return {
-    viability: score.viability,
-    collaboration: score.collaboration,
-    business: score.business,
-    technical: score.technical,
-    marketDifferentiation: score.marketDifferentiation,
-    strategicWorthiness: score.strategicWorthiness,
-    buildVsBuy: score.buildVsBuy,
+    core: {
+      viability: score.viability,
+      collaboration: score.collaboration,
+      business: score.business,
+    },
+    checks: Object.fromEntries(
+      score.checks.map((check) => [
+        check.key,
+        { deduction: check.deduction, note: check.note },
+      ]),
+    ),
+    builtFromScratch: score.builtFromScratch,
     comments: score.comments,
   };
+}
+
+// A check counts once it has a concern level or a note; a note alone takes nothing off.
+function checksFrom(draft: Draft): CheckEntry[] {
+  return Object.entries(draft.checks)
+    .filter(
+      ([, c]) => c.deduction !== undefined || (c.note ?? "").trim() !== "",
+    )
+    .map(([key, c]) => ({
+      key,
+      deduction: c.deduction ?? 0,
+      note: c.note?.trim() ? c.note : undefined,
+    }));
 }
 
 function CriterionPicker({
   criterion,
   value,
   onChange,
-  optional,
 }: {
   criterion: Criterion;
   value: number | undefined;
-  onChange: (value: number | undefined) => void;
-  optional?: boolean;
+  onChange: (value: number) => void;
 }) {
   return (
     <fieldset className="space-y-2">
@@ -65,7 +96,7 @@ function CriterionPicker({
               aria-pressed={selected}
               aria-label={`${score}, ${LEVEL_NAMES[score - 1]}`}
               title={criterion.levels[score - 1]}
-              onClick={() => onChange(selected && optional ? undefined : score)}
+              onClick={() => onChange(score)}
               className={cn(
                 "flex h-14 flex-col items-center justify-center rounded-lg border font-mono transition-colors",
                 selected
@@ -84,9 +115,7 @@ function CriterionPicker({
       <p className="min-h-5 text-sm text-cyan-100">
         {value !== undefined
           ? `${value} – ${LEVEL_NAMES[value - 1]}: ${criterion.levels[value - 1]}`
-          : optional
-            ? "Not scored. Leave it empty if it's outside your expertise."
-            : "Pick a score. Hover a number to see what it means."}
+          : "Pick a score. Hover a number to see what it means."}
       </p>
     </fieldset>
   );
@@ -97,52 +126,183 @@ function NoteField({
   hint,
   value,
   onChange,
+  rows = 2,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   value: string | undefined;
   onChange: (value: string) => void;
+  rows?: number;
 }) {
   return (
     <label className="block space-y-1 text-sm">
       <span className="font-semibold text-yellow-300">{label}</span>
-      <span className="block text-gray-400">{hint}</span>
+      {hint && <span className="block text-gray-400">{hint}</span>}
       <textarea
         value={value ?? ""}
         maxLength={MAX_NOTE_LENGTH}
         onChange={(e) => onChange(e.target.value)}
-        rows={2}
+        rows={rows}
         className="w-full rounded-md border border-cyan-400/30 bg-black/20 px-3 py-2 text-white placeholder:text-gray-500"
       />
     </label>
   );
 }
 
+function CheckSectionFields({
+  section,
+  draft,
+  onCheck,
+  onBuiltFromScratch,
+}: {
+  section: CheckSection;
+  draft: Draft;
+  onCheck: (key: string, patch: CheckDraft) => void;
+  onBuiltFromScratch: (value: BuiltFromScratch | undefined) => void;
+}) {
+  const taken = sectionDeduction(checksFrom(draft), section.key);
+  return (
+    <details className="rounded-lg border border-cyan-400/20 bg-black/20 p-4">
+      <summary className="cursor-pointer font-semibold text-cyan-200">
+        {section.label} (optional)
+        {taken > 0 && (
+          <span className="ml-2 font-mono text-red-300">−{taken}</span>
+        )}
+      </summary>
+      <p className="mt-2 text-sm text-gray-400">
+        {section.intro} Some concern takes off 1 point, a serious concern 2.
+        This section takes off at most {section.maxDeduction}. Leave a check
+        blank if you didn&apos;t look at it.
+      </p>
+      <div className="mt-3 space-y-4">
+        {section.checks.map((check) => {
+          const current = draft.checks[check.key] ?? {};
+          return (
+            <div
+              key={check.key}
+              className="space-y-2 border-t border-cyan-400/10 pt-3"
+            >
+              <div>
+                <p className="font-semibold text-yellow-300">{check.label}</p>
+                <p className="text-sm text-gray-400">{check.question}</p>
+              </div>
+              {check.key === ORIGINALITY_CHECK && (
+                <div
+                  role="group"
+                  aria-label="Built from scratch?"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  <span className="self-center text-sm text-gray-300">
+                    Built from scratch?
+                  </span>
+                  {BUILT_FROM_SCRATCH.map((value) => {
+                    const selected = draft.builtFromScratch === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          onBuiltFromScratch(selected ? undefined : value)
+                        }
+                        className={cn(
+                          "rounded-md border px-2.5 py-1 text-xs transition-colors",
+                          selected
+                            ? "border-cyan-300 bg-cyan-400 text-black"
+                            : "border-cyan-400/40 bg-black/30 text-cyan-200 hover:border-cyan-300",
+                        )}
+                      >
+                        {BUILT_FROM_SCRATCH_LABELS[value]}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div
+                role="group"
+                aria-label={`${check.label} concern`}
+                className="grid grid-cols-3 gap-1.5"
+              >
+                {CONCERN_LEVELS.map((level) => {
+                  const selected = current.deduction === level.deduction;
+                  return (
+                    <button
+                      key={level.deduction}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        onCheck(check.key, {
+                          deduction: selected ? undefined : level.deduction,
+                        })
+                      }
+                      className={cn(
+                        "rounded-md border px-2 py-1.5 text-xs transition-colors",
+                        selected
+                          ? level.deduction === 0
+                            ? "border-green-300 bg-green-500 text-white"
+                            : "border-red-300 bg-red-500 text-white"
+                          : "border-cyan-400/40 bg-black/30 text-cyan-200 hover:border-yellow-400",
+                      )}
+                    >
+                      {level.label}
+                      {level.deduction > 0 && ` (−${level.deduction})`}
+                    </button>
+                  );
+                })}
+              </div>
+              <NoteField
+                label="Note"
+                value={current.note}
+                onChange={(note) => onCheck(check.key, { note })}
+                rows={1}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 function ScorecardForm({
   submissionId,
   saved,
+  nextId,
 }: {
   submissionId: Id<"submissions">;
   saved: Doc<"judgeScores"> | null;
+  nextId: string | null;
 }) {
+  const router = useRouter();
   const saveScore = useMutation(api.judging.saveScore);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(saved));
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
 
-  const update = (patch: Draft) => {
-    setDraft((current) => ({ ...current, ...patch }));
+  const change = (next: (current: Draft) => Draft) => {
+    setDraft(next);
     setDirty(true);
   };
 
-  const { viability, collaboration, business } = draft;
+  const { viability, collaboration, business } = draft.core;
   const complete =
     viability !== undefined &&
     collaboration !== undefined &&
     business !== undefined;
-  const total = complete ? viability + collaboration + business : null;
+  const checks = checksFrom(draft);
+  const deduction = totalDeduction(checks);
+  const core = complete
+    ? coreTotal({ viability, collaboration, business })
+    : null;
 
-  const handleSave = async () => {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const handleSave = async (goNext: boolean) => {
     if (!complete) {
       toast.error("Score all three criteria before saving");
       return;
@@ -154,14 +314,16 @@ function ScorecardForm({
         viability,
         collaboration,
         business,
-        technical: draft.technical,
-        marketDifferentiation: draft.marketDifferentiation,
-        strategicWorthiness: draft.strategicWorthiness,
-        buildVsBuy: draft.buildVsBuy,
+        checks,
+        builtFromScratch: draft.builtFromScratch,
         comments: draft.comments,
       });
       setDirty(false);
-      toast.success("Score saved");
+      if (goNext) {
+        router.push(
+          nextId ? `/hackathon/submissions/${nextId}` : "/hackathon/judging",
+        );
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, "Couldn't save your score"));
     } finally {
@@ -175,58 +337,47 @@ function ScorecardForm({
         <CriterionPicker
           key={criterion.key}
           criterion={criterion}
-          value={draft[criterion.key]}
-          onChange={(value) => update({ [criterion.key]: value })}
+          value={draft.core[criterion.key]}
+          onChange={(value) =>
+            change((d) => ({
+              ...d,
+              core: { ...d.core, [criterion.key]: value },
+            }))
+          }
         />
       ))}
 
-      <div className="rounded-lg border border-cyan-400/20 bg-black/20 p-4">
-        <CriterionPicker
-          criterion={TECHNICAL_CRITERION}
-          value={draft.technical}
-          onChange={(value) => update({ technical: value })}
-          optional
+      {CHECK_SECTIONS.map((section) => (
+        <CheckSectionFields
+          key={section.key}
+          section={section}
+          draft={draft}
+          onCheck={(key, patch) =>
+            change((d) => ({
+              ...d,
+              checks: { ...d.checks, [key]: { ...d.checks[key], ...patch } },
+            }))
+          }
+          onBuiltFromScratch={(value) =>
+            change((d) => ({ ...d, builtFromScratch: value }))
+          }
         />
-        <p className="mt-2 text-xs text-gray-400">
-          Not part of the score out of {MAX_CORE_TOTAL}. Tap your score again to
-          clear it.
-        </p>
-      </div>
-
-      <details className="rounded-lg border border-cyan-400/20 bg-black/20 p-4">
-        <summary className="cursor-pointer font-semibold text-cyan-200">
-          Competitor / market check (optional, not scored)
-        </summary>
-        <p className="mt-2 text-sm text-gray-400">
-          Notes to inform discussion, tie-breakers and which ideas go forward as
-          a PoC.
-        </p>
-        <div className="mt-3 space-y-3">
-          {MARKET_NOTES.map((note) => (
-            <NoteField
-              key={note.key}
-              label={note.label}
-              hint={note.question}
-              value={draft[note.key]}
-              onChange={(value) => update({ [note.key]: value })}
-            />
-          ))}
-        </div>
-      </details>
+      ))}
 
       <NoteField
         label="Comments (optional)"
         hint="Anything else worth raising when the judges compare notes."
         value={draft.comments}
-        onChange={(value) => update({ comments: value })}
+        onChange={(comments) => change((d) => ({ ...d, comments }))}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cyan-400/20 pt-4">
+      <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-cyan-400/20 bg-slate-950/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:-mb-6 sm:px-6">
         <p className="font-mono text-lg text-yellow-300">
-          Score: {total ?? "–"} / {MAX_CORE_TOTAL}
-          {draft.technical !== undefined && (
-            <span className="ml-3 text-sm text-cyan-200">
-              Technical: {draft.technical} / 5
+          Score: {core === null ? "–" : Math.max(0, core - deduction)} /{" "}
+          {MAX_CORE_TOTAL}
+          {deduction > 0 && core !== null && (
+            <span className="ml-3 text-sm text-red-300">
+              ({core} − {deduction} from checks)
             </span>
           )}
         </p>
@@ -235,11 +386,35 @@ function ScorecardForm({
             {dirty ? "Unsaved changes" : saved ? "Saved" : ""}
           </span>
           <Button
-            onClick={handleSave}
+            variant="outline"
+            onClick={() => handleSave(false)}
             disabled={busy || !dirty}
+            className="border-green-400/60 bg-transparent text-green-300 hover:bg-green-500/10"
+          >
+            {saved ? "Update" : "Save"}
+          </Button>
+          <Button
+            onClick={() =>
+              dirty
+                ? handleSave(true)
+                : router.push(
+                    nextId
+                      ? `/hackathon/submissions/${nextId}`
+                      : "/hackathon/judging",
+                  )
+            }
+            disabled={busy || (!dirty && !saved)}
             className="bg-green-500 text-white hover:bg-green-600"
           >
-            {busy ? "Saving..." : saved ? "Update score" : "Save score"}
+            {busy
+              ? "Saving..."
+              : dirty
+                ? nextId
+                  ? "Save & next →"
+                  : "Save & finish"
+                : nextId
+                  ? "Next to score →"
+                  : "Back to list"}
           </Button>
         </div>
       </div>
@@ -250,9 +425,11 @@ function ScorecardForm({
 export function JudgeScorecard({
   submissionId,
   isMine,
+  nextId,
 }: {
   submissionId: Id<"submissions">;
   isMine: boolean;
+  nextId: string | null;
 }) {
   const saved = useQuery(api.judging.myScore, { submissionId });
 
@@ -277,9 +454,10 @@ export function JudgeScorecard({
         </p>
       ) : (
         <ScorecardForm
-          key={saved?._id ?? "new"}
+          key={`${submissionId}:${saved?._id ?? "new"}`}
           submissionId={submissionId}
           saved={saved}
+          nextId={nextId}
         />
       )}
     </section>

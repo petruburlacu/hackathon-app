@@ -6,8 +6,14 @@ import { loadEventTimes } from "./eventClock";
 import { getTeamIdOf, requireUserId } from "./submissions";
 import { displayNameOf, isAdmin } from "./users";
 import {
+  coreTotal,
+  finalScore,
+  isCheckKey,
+  isDeduction,
   isScore,
+  judgeOrder,
   MAX_NOTE_LENGTH,
+  totalDeduction,
   rankByAverage,
   summariseScores,
   type ScoreSummary,
@@ -124,16 +130,13 @@ export const myScoresheet = query({
           tagline: submission.tagline,
           teamName: team?.name ?? "Unknown team",
           isMine: myTeamId !== undefined && submission.teamId === myTeamId,
-          total: score
-            ? score.viability + score.collaboration + score.business
-            : null,
-          technical: score?.technical ?? null,
+          core: score ? coreTotal(score) : null,
+          deduction: score ? totalDeduction(score.checks) : null,
+          final: score ? finalScore(score) : null,
         };
       }),
     );
-    return rows.sort((a, b) =>
-      a.title.localeCompare(b.title, "en", { sensitivity: "base" }),
-    );
+    return judgeOrder(rows, userId);
   },
 });
 
@@ -160,10 +163,16 @@ export const saveScore = mutation({
     viability: v.number(),
     collaboration: v.number(),
     business: v.number(),
-    technical: v.optional(v.number()),
-    marketDifferentiation: v.optional(v.string()),
-    strategicWorthiness: v.optional(v.string()),
-    buildVsBuy: v.optional(v.string()),
+    checks: v.array(
+      v.object({
+        key: v.string(),
+        deduction: v.number(),
+        note: v.optional(v.string()),
+      }),
+    ),
+    builtFromScratch: v.optional(
+      v.union(v.literal("yes"), v.literal("partly"), v.literal("no")),
+    ),
     comments: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -180,8 +189,15 @@ export const saveScore = mutation({
     if (!scores.every(isScore)) {
       throw new ConvexError("Each criterion needs a score from 1 to 5");
     }
-    if (args.technical !== undefined && !isScore(args.technical)) {
-      throw new ConvexError("The technical score must be 1 to 5");
+    const seen = new Set<string>();
+    for (const check of args.checks) {
+      if (!isCheckKey(check.key) || seen.has(check.key)) {
+        throw new ConvexError("Unknown or repeated check");
+      }
+      if (!isDeduction(check.deduction)) {
+        throw new ConvexError("A check can take off 0, 1 or 2 points");
+      }
+      seen.add(check.key);
     }
     const submission = await ctx.db.get(args.submissionId);
     if (!submission) {
@@ -195,10 +211,12 @@ export const saveScore = mutation({
       viability: args.viability,
       collaboration: args.collaboration,
       business: args.business,
-      technical: args.technical,
-      marketDifferentiation: cleanNote(args.marketDifferentiation),
-      strategicWorthiness: cleanNote(args.strategicWorthiness),
-      buildVsBuy: cleanNote(args.buildVsBuy),
+      checks: args.checks.map((check) => ({
+        key: check.key,
+        deduction: check.deduction,
+        note: cleanNote(check.note),
+      })),
+      builtFromScratch: args.builtFromScratch,
       comments: cleanNote(args.comments),
       updatedAt: now,
     };
@@ -222,7 +240,7 @@ export const saveScore = mutation({
 export type JudgeScoreDetail = Omit<
   Doc<"judgeScores">,
   "_id" | "_creationTime" | "judgeId" | "submissionId"
-> & { judgeName: string };
+> & { judgeName: string; final: number };
 
 export type JudgingResultRow = {
   rank: number;
@@ -263,11 +281,10 @@ export const results = query({
             viability: score.viability,
             collaboration: score.collaboration,
             business: score.business,
-            technical: score.technical,
-            marketDifferentiation: score.marketDifferentiation,
-            strategicWorthiness: score.strategicWorthiness,
-            buildVsBuy: score.buildVsBuy,
+            checks: score.checks,
+            builtFromScratch: score.builtFromScratch,
             comments: score.comments,
+            final: finalScore(score),
             updatedAt: score.updatedAt,
             judgeName: await nameOf(score.judgeId),
           })),

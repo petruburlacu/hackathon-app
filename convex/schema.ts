@@ -182,10 +182,17 @@ export default defineSchema({
     viability: v.number(),
     collaboration: v.number(),
     business: v.number(),
-    technical: v.optional(v.number()),
-    marketDifferentiation: v.optional(v.string()),
-    strategicWorthiness: v.optional(v.string()),
-    buildVsBuy: v.optional(v.string()),
+    // Optional market and technical checks; each deducts 0-2 points, capped per section.
+    checks: v.array(
+      v.object({
+        key: v.string(),
+        deduction: v.number(),
+        note: v.optional(v.string()),
+      }),
+    ),
+    builtFromScratch: v.optional(
+      v.union(v.literal("yes"), v.literal("partly"), v.literal("no")),
+    ),
     comments: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_judge_submission", ["judgeId", "submissionId"])

@@ -4,12 +4,8 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { HackathonNav } from "@/components/HackathonNav";
-import {
-  CORE_CRITERIA,
-  MARKET_NOTES,
-  MAX_CORE_TOTAL,
-  TECHNICAL_CRITERION,
-} from "@/lib/judging";
+import { JudgingCriteria } from "@/components/judging/JudgingCriteria";
+import { MAX_CORE_TOTAL } from "@/lib/judging";
 import { useEventPhase } from "@/lib/useEventPhase";
 import { formatUkDayTime } from "@/lib/ukTime";
 import { cn } from "@/lib/utils";
@@ -52,7 +48,8 @@ export default function JudgingPage() {
   }
 
   const scoreable = sheet.filter((row) => !row.isMine);
-  const scored = scoreable.filter((row) => row.total !== null).length;
+  const scored = scoreable.filter((row) => row.final !== null).length;
+  const firstUnscored = scoreable.find((row) => row.final === null);
 
   return (
     <Shell>
@@ -66,49 +63,40 @@ export default function JudgingPage() {
             : phase === "closed"
               ? "Judging has closed. Thank you!"
               : `Judging opens ${formatUkDayTime(times.submissionsCloseAt)}, when submissions close.`}{" "}
-          Open each project, read the write-up, watch the demo and check the
-          repo, then fill in the scorecard at the bottom of the page. Your
-          scores are private to you and the organisers.
+          Go project by project: read the write-up, watch the demo and check the
+          repo, then fill in the scorecard beside it and press Save &amp; next.
+          Your scores are private to you and the organisers.
         </p>
+        {phase === "voting" && firstUnscored && (
+          <Link
+            href={`/hackathon/submissions/${firstUnscored.submissionId}`}
+            className="inline-block rounded-lg bg-green-500 px-5 py-2.5 font-bold text-white hover:bg-green-600 focus-visible:outline-2 focus-visible:outline-yellow-400"
+          >
+            {scored === 0 ? "Start judging →" : "Continue judging →"}
+          </Link>
+        )}
+        {phase === "voting" && !firstUnscored && scoreable.length > 0 && (
+          <p className="font-semibold text-green-300">
+            ✓ You&apos;ve scored every project. You can still change your scores
+            until judging closes.
+          </p>
+        )}
       </header>
 
-      <section className="space-y-3 rounded-xl border border-cyan-400/20 bg-black/40 p-4 sm:p-6">
-        <h2 className="text-lg font-bold text-yellow-300">How scoring works</h2>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-gray-200">
-          {CORE_CRITERIA.map((criterion) => (
-            <li key={criterion.key}>
-              <span className="font-semibold text-yellow-200">
-                {criterion.label} (1–5):
-              </span>{" "}
-              {criterion.question}
-            </li>
-          ))}
-          <li>
-            Score out of {MAX_CORE_TOTAL}: the three scores added up, each worth
-            a third.
-          </li>
-          <li>
-            <span className="font-semibold text-yellow-200">
-              {TECHNICAL_CRITERION.label}:
-            </span>{" "}
-            only if you&apos;re comfortable reviewing code. Kept separate from
-            the score out of {MAX_CORE_TOTAL}.
-          </li>
-          <li>
-            <span className="font-semibold text-yellow-200">
-              Competitor / market check:
-            </span>{" "}
-            optional notes on{" "}
-            {MARKET_NOTES.map((note) => note.label).join(", ")}. Not scored, but
-            used for tie-breakers and choosing PoCs.
-          </li>
-          <li>
-            The judges&apos; scores decide the Judges&apos; Choice award. You
-            can also use the normal 5-4-3-2-1 points ballot on the Vote page,
-            like everyone else.
-          </li>
-        </ul>
-      </section>
+      <details className="space-y-3 rounded-xl border border-cyan-400/20 bg-black/40 p-4 sm:p-6">
+        <summary className="cursor-pointer text-lg font-bold text-yellow-300">
+          How scoring works
+        </summary>
+        <div className="mt-3 space-y-3">
+          <JudgingCriteria />
+          <p className="text-sm text-gray-200">
+            Only the three criteria are required. Use the market and technical
+            checks where you have a view: the technical check is for technical
+            judges. You can also use the normal 5-4-3-2-1 ballot on the Vote
+            page, like everyone else.
+          </p>
+        </div>
+      </details>
 
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
@@ -142,15 +130,15 @@ export default function JudgingPage() {
                       "shrink-0 rounded-full px-3 py-1 font-mono text-sm",
                       row.isMine
                         ? "bg-gray-700 text-gray-300"
-                        : row.total !== null
+                        : row.final !== null
                           ? "bg-green-500/20 text-green-300"
                           : "bg-yellow-400/20 text-yellow-300",
                     )}
                   >
                     {row.isMine
                       ? "Your team"
-                      : row.total !== null
-                        ? `✓ ${row.total}/${MAX_CORE_TOTAL}${row.technical !== null ? ` · tech ${row.technical}` : ""}`
+                      : row.final !== null
+                        ? `✓ ${row.final}/${MAX_CORE_TOTAL}${row.deduction ? ` (−${row.deduction})` : ""}`
                         : "To score"}
                   </span>
                 </Link>

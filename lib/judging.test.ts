@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   coreTotal,
+  finalScore,
   formatAverage,
+  isCheckKey,
+  isDeduction,
   isScore,
+  judgeNav,
+  judgeOrder,
   MAX_CORE_TOTAL,
   rankByAverage,
+  sectionDeduction,
   summariseScores,
+  totalDeduction,
 } from "./judging";
+
+const core = { viability: 5, collaboration: 4, business: 3 };
 
 describe("isScore", () => {
   it("accepts whole numbers from 1 to 5", () => {
@@ -18,55 +27,111 @@ describe("isScore", () => {
   });
 });
 
+describe("isDeduction", () => {
+  it("accepts the concern levels only", () => {
+    expect([0, 1, 2].every(isDeduction)).toBe(true);
+    expect([3, -1, 0.5].some(isDeduction)).toBe(false);
+  });
+});
+
+describe("isCheckKey", () => {
+  it("knows market and technical checks", () => {
+    expect(isCheckKey("buildVsBuy")).toBe(true);
+    expect(isCheckKey("originality")).toBe(true);
+    expect(isCheckKey("nope")).toBe(false);
+  });
+});
+
 describe("coreTotal", () => {
   it("adds the three core criteria, out of 15", () => {
-    expect(coreTotal({ viability: 5, collaboration: 4, business: 3 })).toBe(12);
+    expect(coreTotal(core)).toBe(12);
     expect(MAX_CORE_TOTAL).toBe(15);
   });
 });
 
+describe("deductions", () => {
+  it("adds concerns within a section", () => {
+    const checks = [
+      { key: "marketDifferentiation", deduction: 1 },
+      { key: "buildVsBuy", deduction: 1 },
+    ];
+    expect(sectionDeduction(checks, "market")).toBe(2);
+    expect(sectionDeduction(checks, "technical")).toBe(0);
+  });
+
+  it("caps each section at 3", () => {
+    const checks = [
+      { key: "cost", deduction: 2 },
+      { key: "scalability", deduction: 2 },
+      { key: "maintainability", deduction: 2 },
+      { key: "buildVsBuy", deduction: 2 },
+    ];
+    expect(sectionDeduction(checks, "technical")).toBe(3);
+    expect(totalDeduction(checks)).toBe(5);
+  });
+
+  it("takes deductions off the core total, never below zero", () => {
+    expect(
+      finalScore({ ...core, checks: [{ key: "cost", deduction: 2 }] }),
+    ).toBe(10);
+    const worst = { viability: 1, collaboration: 1, business: 1 };
+    const many = [
+      { key: "cost", deduction: 2 },
+      { key: "scalability", deduction: 2 },
+      { key: "buildVsBuy", deduction: 2 },
+      { key: "strategicWorthiness", deduction: 2 },
+    ];
+    expect(finalScore({ ...worst, checks: many })).toBe(0);
+  });
+});
+
 describe("summariseScores", () => {
-  it("averages totals and criteria across judges", () => {
+  it("averages final, core and deductions across judges", () => {
     const summary = summariseScores([
-      { viability: 5, collaboration: 4, business: 3 },
-      { viability: 3, collaboration: 2, business: 5, technical: 4 },
+      { ...core },
+      {
+        viability: 3,
+        collaboration: 2,
+        business: 5,
+        checks: [{ key: "cost", deduction: 2 }],
+      },
     ]);
     expect(summary).toEqual({
       judgeCount: 2,
-      averageTotal: 11,
+      averageFinal: 10,
+      averageCore: 11,
+      averageDeduction: 1,
       averages: { viability: 4, collaboration: 3, business: 4 },
-      technicalAverage: 4,
-      technicalCount: 1,
+      technicalReviewers: 1,
     });
-  });
-
-  it("leaves the technical score out of the total", () => {
-    const summary = summariseScores([
-      { viability: 1, collaboration: 1, business: 1, technical: 5 },
-    ]);
-    expect(summary.averageTotal).toBe(3);
   });
 
   it("returns nulls when nobody has scored", () => {
     expect(summariseScores([])).toEqual({
       judgeCount: 0,
-      averageTotal: null,
+      averageFinal: null,
+      averageCore: null,
+      averageDeduction: null,
       averages: null,
-      technicalAverage: null,
-      technicalCount: 0,
+      technicalReviewers: 0,
     });
   });
 });
 
 describe("rankByAverage", () => {
-  const row = (title: string, averageTotal: number | null) => ({
+  const row = (title: string, averageFinal: number | null) => ({
     title,
-    summary: { ...summariseScores([]), averageTotal },
+    summary: { ...summariseScores([]), averageFinal },
   });
 
   it("puts the highest average first and unscored last", () => {
-    const ranked = rankByAverage([row("A", 9), row("B", null), row("C", 12)]);
-    expect(ranked.map((r) => r.title)).toEqual(["C", "A", "B"]);
+    const ranked = rankByAverage([
+      row("A", 9),
+      row("B", null),
+      row("C", 12),
+      row("D", 0),
+    ]);
+    expect(ranked.map((r) => r.title)).toEqual(["C", "A", "D", "B"]);
   });
 
   it("breaks ties by title", () => {
@@ -79,5 +144,61 @@ describe("formatAverage", () => {
   it("shows one decimal place, or a dash when empty", () => {
     expect(formatAverage(11.333)).toBe("11.3");
     expect(formatAverage(null)).toBe("–");
+  });
+});
+
+describe("judgeOrder", () => {
+  const rows = ["a", "b", "c", "d", "e", "f"].map((submissionId) => ({
+    submissionId,
+  }));
+
+  it("is stable for a judge and keeps every project", () => {
+    const first = judgeOrder(rows, "judge-1").map((r) => r.submissionId);
+    expect(judgeOrder(rows, "judge-1").map((r) => r.submissionId)).toEqual(
+      first,
+    );
+    expect([...first].sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
+  it("differs between judges", () => {
+    const orders = new Set(
+      ["j1", "j2", "j3", "j4"].map((id) =>
+        judgeOrder(rows, id)
+          .map((r) => r.submissionId)
+          .join(""),
+      ),
+    );
+    expect(orders.size).toBeGreaterThan(1);
+  });
+});
+
+describe("judgeNav", () => {
+  const rows = [
+    { submissionId: "a", isMine: false, final: 10 },
+    { submissionId: "mine", isMine: true, final: null },
+    { submissionId: "b", isMine: false, final: null },
+    { submissionId: "c", isMine: false, final: 12 },
+    { submissionId: "d", isMine: false, final: null },
+  ];
+
+  it("skips the judge's own team and finds neighbours", () => {
+    expect(judgeNav(rows, "b")).toEqual({
+      position: 2,
+      count: 4,
+      scored: 2,
+      prev: "a",
+      next: "c",
+      nextUnscored: "d",
+    });
+  });
+
+  it("wraps round to find the next unscored project", () => {
+    expect(judgeNav(rows, "d").nextUnscored).toBe("b");
+    expect(judgeNav(rows, "d").next).toBeNull();
+  });
+
+  it("returns null when everything is scored", () => {
+    const done = rows.map((r) => ({ ...r, final: r.isMine ? null : 9 }));
+    expect(judgeNav(done, "a").nextUnscored).toBeNull();
   });
 });
