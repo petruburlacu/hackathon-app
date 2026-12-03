@@ -13,15 +13,6 @@ export function HomeNumbers() {
         📊 HACKATHON IN NUMBERS
       </h2>
       <NumbersGrid pulse={pulse} />
-      {pulse.topIdea && (
-        <p className="mt-3 text-center text-sm text-cyan-100">
-          💡 Most-loved idea:{" "}
-          <span className="font-semibold text-yellow-300">
-            {pulse.topIdea.title}
-          </span>{" "}
-          ({pulse.topIdea.votes} upvotes)
-        </p>
-      )}
     </section>
   );
 }
