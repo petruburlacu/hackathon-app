@@ -38,6 +38,9 @@ export function HackathonNav({ title, showTour, onShowTour, children }: Hackatho
     { href: "/hackathon/submission", label: "Our submission", current: pathname === "/hackathon/submission" },
     { href: "/hackathon/submissions", label: "Vote", current: pathname.startsWith("/hackathon/submissions") },
     { href: "/hackathon/leaderboard", label: "Leaderboard", current: pathname === "/hackathon/leaderboard" },
+    ...(viewer.isJudge
+      ? [{ href: "/hackathon/judging", label: "Judging", current: pathname === "/hackathon/judging" }]
+      : []),
     { href: "/hackathon/suggestions", label: "Feedback", current: pathname === "/hackathon/suggestions" },
   ];
 

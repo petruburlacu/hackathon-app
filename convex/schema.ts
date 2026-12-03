@@ -169,4 +169,25 @@ export default defineSchema({
   }).index("by_voter_points", ["voterId", "points"])
     .index("by_voter_submission", ["voterId", "submissionId"])
     .index("by_submission", ["submissionId"]),
+
+  judges: defineTable({
+    userId: v.id("users"),
+    addedAt: v.number(),
+  }).index("by_user", ["userId"]),
+
+  // Private to the judge who wrote it and to admins.
+  judgeScores: defineTable({
+    judgeId: v.id("users"),
+    submissionId: v.id("submissions"),
+    viability: v.number(),
+    collaboration: v.number(),
+    business: v.number(),
+    technical: v.optional(v.number()),
+    marketDifferentiation: v.optional(v.string()),
+    strategicWorthiness: v.optional(v.string()),
+    buildVsBuy: v.optional(v.string()),
+    comments: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_judge_submission", ["judgeId", "submissionId"])
+    .index("by_submission", ["submissionId"]),
 });

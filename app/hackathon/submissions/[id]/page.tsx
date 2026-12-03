@@ -10,6 +10,7 @@ import { SubmissionReader } from "@/components/submission/SubmissionReader";
 import { BallotBar } from "@/components/voting/BallotBar";
 import { Cover } from "@/components/voting/Cover";
 import { PointButtons } from "@/components/voting/PointButtons";
+import { JudgeScorecard } from "@/components/judging/JudgeScorecard";
 import { useEventPhase } from "@/lib/useEventPhase";
 
 function BackLink() {
@@ -29,6 +30,7 @@ export default function SubmissionReadPage() {
   const times = useQuery(api.eventClock.getEventTimes);
   const phase = useEventPhase(times);
   const voting = phase === "voting";
+  const viewer = useQuery(api.users.viewer);
 
   return (
     <main className="flex min-h-screen grow flex-col bg-linear-to-br from-purple-900 via-blue-900 to-indigo-900">
@@ -99,6 +101,12 @@ export default function SubmissionReadPage() {
               <p className="text-gray-400">This write-up is empty.</p>
             )}
           </div>
+          {voting && viewer?.isJudge && (
+            <JudgeScorecard
+              submissionId={submission._id}
+              isMine={submission.isMine}
+            />
+          )}
         </article>
       )}
     </main>
