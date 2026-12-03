@@ -9,6 +9,7 @@ import { HackathonNav } from "@/components/HackathonNav";
 import { SubmissionReader } from "@/components/submission/SubmissionReader";
 import { BallotBar } from "@/components/voting/BallotBar";
 import { Cover } from "@/components/voting/Cover";
+import { CoverViewer } from "@/components/voting/CoverViewer";
 import { PointButtons } from "@/components/voting/PointButtons";
 import { JudgeScorecard } from "@/components/judging/JudgeScorecard";
 import { JudgeBar } from "@/components/judging/JudgeBar";
@@ -62,11 +63,18 @@ export default function SubmissionReadPage() {
               {nav && <JudgeBar nav={nav} />}
               <BackLink />
               <div className="overflow-hidden rounded-xl border border-cyan-400/20">
-                <Cover
-                  url={submission.coverUrl}
-                  title={submission.title}
-                  sizes="(min-width: 768px) 768px, 100vw"
-                />
+                {submission.coverUrl ? (
+                  <CoverViewer
+                    url={submission.coverUrl}
+                    title={submission.title}
+                  />
+                ) : (
+                  <Cover
+                    url={null}
+                    title={submission.title}
+                    sizes="(min-width: 768px) 768px, 100vw"
+                  />
+                )}
               </div>
               <header className="space-y-1">
                 <h1 className="text-2xl font-bold text-yellow-400 sm:text-3xl">
@@ -136,11 +144,15 @@ export default function SubmissionReadPage() {
         <article className="mx-auto w-full max-w-3xl space-y-5 p-3 sm:p-6">
           <BackLink />
           <div className="overflow-hidden rounded-xl border border-cyan-400/20">
-            <Cover
-              url={submission.coverUrl}
-              title={submission.title}
-              sizes="(min-width: 768px) 768px, 100vw"
-            />
+            {submission.coverUrl ? (
+              <CoverViewer url={submission.coverUrl} title={submission.title} />
+            ) : (
+              <Cover
+                url={null}
+                title={submission.title}
+                sizes="(min-width: 768px) 768px, 100vw"
+              />
+            )}
           </div>
           <header className="space-y-1">
             <h1 className="text-2xl font-bold text-yellow-400 sm:text-3xl">
