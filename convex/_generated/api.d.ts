@@ -11,10 +11,12 @@
 import type * as announcements from "../announcements.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
+import type * as dashboard from "../dashboard.js";
 import type * as eventClock from "../eventClock.js";
 import type * as gallery from "../gallery.js";
 import type * as hackathon from "../hackathon.js";
 import type * as images from "../images.js";
+import type * as judging from "../judging.js";
 import type * as leaderboard from "../leaderboard.js";
 import type * as messages from "../messages.js";
 import type * as seed from "../seed.js";
@@ -32,10 +34,12 @@ declare const fullApi: ApiFromModules<{
   announcements: typeof announcements;
   auth: typeof auth;
   crons: typeof crons;
+  dashboard: typeof dashboard;
   eventClock: typeof eventClock;
   gallery: typeof gallery;
   hackathon: typeof hackathon;
   images: typeof images;
+  judging: typeof judging;
   leaderboard: typeof leaderboard;
   messages: typeof messages;
   seed: typeof seed;

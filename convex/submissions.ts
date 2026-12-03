@@ -464,8 +464,12 @@ export async function deleteSubmissionCascade(ctx: MutationCtx, teamId: Id<"team
     .query("pointVotes")
     .withIndex("by_submission", (q) => q.eq("submissionId", submission._id))
     .collect();
-  for (const vote of votes) {
-    await ctx.db.delete(vote._id);
+  const judgeScores = await ctx.db
+    .query("judgeScores")
+    .withIndex("by_submission", (q) => q.eq("submissionId", submission._id))
+    .collect();
+  for (const row of [...votes, ...judgeScores]) {
+    await ctx.db.delete(row._id);
   }
   await ctx.db.delete(submission._id);
 }

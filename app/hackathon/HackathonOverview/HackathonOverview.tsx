@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
+import { VotingPulse } from "@/components/dashboard/VotingPulse";
 import { api } from "@/convex/_generated/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -235,6 +236,10 @@ export function HackathonOverview({ hackathonUser }: { hackathonUser: HackathonU
         </div>
 
         {phase && times && <PhaseHero phase={phase} times={times} hasTeam={hasTeam} />}
+
+        {times && (phase === "voting" || phase === "closed") && (
+          <VotingPulse phase={phase} votingClosesAt={times.votingClosesAt} />
+        )}
 
         <LatestAnnouncement />
 

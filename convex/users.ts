@@ -71,7 +71,19 @@ export const viewer = query({
     if (user === null) {
       return null;
     }
-    const username = await getUsername(ctx, userId);
-    return { ...user, username, isAdmin: isAdminUsername(username) };
+    const [username, judge] = await Promise.all([
+      getUsername(ctx, userId),
+      ctx.db
+        .query("judges")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .first(),
+    ]);
+    return {
+      ...user,
+      username,
+      isAdmin: isAdminUsername(username),
+      isJudge: judge !== null,
+      isTechnicalJudge: judge?.technical === true,
+    };
   },
 });

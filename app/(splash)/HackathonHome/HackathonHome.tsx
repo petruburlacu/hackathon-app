@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HackathonCountdown } from "@/components/HackathonCountdown";
 import { PersonIcon, RocketIcon, StarIcon } from "@radix-ui/react-icons";
 import { MAX_TEAM_SIZE } from "@/lib/event";
+import { JudgingCriteria } from "@/components/judging/JudgingCriteria";
 import { useEventPhase } from "@/lib/useEventPhase";
 import { formatUkDayTime } from "@/lib/ukTime";
 import { api } from "@/convex/_generated/api";
@@ -207,6 +208,16 @@ export const HackathonHome = () => {
             </InfoCard>
           </div>
         </Section>
+
+        <div
+          id="judging"
+          className="mt-16 mx-4 scroll-mt-24 rounded-2xl border border-cyan-400/20 bg-black/30 p-6 sm:p-8"
+        >
+          <h3 className="mb-4 text-center text-xl font-bold text-yellow-400 font-mono sm:text-2xl">
+            ⚖️ HOW PROJECTS ARE JUDGED
+          </h3>
+          <JudgingCriteria />
+        </div>
 
         <div className="mt-16 bg-linear-to-r from-pink-500/20 to-purple-500/20 backdrop-blur-xs p-6 sm:p-8 rounded-2xl border border-pink-400/20 mx-4">
           <h3 className="text-xl sm:text-2xl font-bold text-center text-pink-300 mb-6 font-mono">

@@ -169,4 +169,34 @@ export default defineSchema({
   }).index("by_voter_points", ["voterId", "points"])
     .index("by_voter_submission", ["voterId", "submissionId"])
     .index("by_submission", ["submissionId"]),
+
+  judges: defineTable({
+    userId: v.id("users"),
+    addedAt: v.number(),
+    // Technical judges also get the Technical Check; undefined means non-technical.
+    technical: v.optional(v.boolean()),
+  }).index("by_user", ["userId"]),
+
+  // Private to the judge who wrote it and to admins.
+  judgeScores: defineTable({
+    judgeId: v.id("users"),
+    submissionId: v.id("submissions"),
+    viability: v.number(),
+    collaboration: v.number(),
+    business: v.number(),
+    // Optional market and technical checks; each deducts 0-2 points, capped per section.
+    checks: v.array(
+      v.object({
+        key: v.string(),
+        deduction: v.number(),
+        note: v.optional(v.string()),
+      }),
+    ),
+    builtFromScratch: v.optional(
+      v.union(v.literal("yes"), v.literal("partly"), v.literal("no")),
+    ),
+    comments: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_judge_submission", ["judgeId", "submissionId"])
+    .index("by_submission", ["submissionId"]),
 });

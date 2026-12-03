@@ -15,6 +15,8 @@ import { Id } from "@/convex/_generated/dataModel";
 import { EventClockCard, TestModeNotice } from "./EventClockCard";
 import { ReopenTeamCard } from "./ReopenTeamCard";
 import { ExportResultsCard } from "./ExportResultsCard";
+import { JudgesCard } from "./JudgesCard";
+import { JudgingResultsCard } from "./JudgingResultsCard";
 
 // Type for idea object
 type Idea = {
@@ -241,6 +243,10 @@ export default function AdminPage() {
           <ReopenTeamCard teams={teams} />
 
           <ExportResultsCard />
+
+          <JudgesCard />
+
+          <JudgingResultsCard />
 
           {/* Submission Controls */}
           <Card className="bg-black/40 backdrop-blur-xs border-cyan-400/20">
