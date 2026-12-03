@@ -116,7 +116,7 @@ function CriterionPicker({
       <p className="min-h-5 text-sm text-cyan-100">
         {value !== undefined
           ? `${value} – ${LEVEL_NAMES[value - 1]}: ${criterion.levels[value - 1]}`
-          : "Pick a score. Hover a number to see what it means."}
+          : "Tap a number to see what it means."}
       </p>
     </fieldset>
   );
@@ -283,12 +283,22 @@ function ScorecardForm({
 }) {
   const router = useRouter();
   const saveScore = useMutation(api.judging.saveScore);
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(saved));
+  const draftKey = `judge-draft:${submissionId}`;
+  // An unsaved draft survives in-app navigation (Next/Previous links, the menu), so nothing is lost.
+  const [restored] = useState<Draft | null>(() => {
+    const raw = sessionStorage.getItem(draftKey);
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  });
+  const [draft, setDraft] = useState<Draft>(() => restored ?? draftFrom(saved));
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(restored !== null);
 
   const change = (next: (current: Draft) => Draft) => {
-    setDraft(next);
+    setDraft((current) => {
+      const updated = next(current);
+      sessionStorage.setItem(draftKey, JSON.stringify(updated));
+      return updated;
+    });
     setDirty(true);
   };
 
@@ -308,7 +318,10 @@ function ScorecardForm({
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
@@ -330,6 +343,7 @@ function ScorecardForm({
         comments: draft.comments,
       });
       setDirty(false);
+      sessionStorage.removeItem(draftKey);
       if (goNext) {
         router.push(
           nextId ? `/hackathon/submissions/${nextId}` : "/hackathon/judging",
@@ -403,7 +417,13 @@ function ScorecardForm({
         </p>
         <div className="flex items-center gap-3">
           <span className="text-xs text-gray-400" role="status">
-            {dirty ? "Unsaved changes" : saved ? "Saved" : ""}
+            {dirty
+              ? restored
+                ? "Unsaved draft restored"
+                : "Unsaved changes"
+              : saved
+                ? "Saved"
+                : ""}
           </span>
           <Button
             variant="outline"
@@ -476,7 +496,7 @@ export function JudgeScorecard({
         </p>
       ) : (
         <ScorecardForm
-          key={`${submissionId}:${saved?._id ?? "new"}`}
+          key={submissionId}
           submissionId={submissionId}
           saved={saved}
           nextId={nextId}

@@ -225,12 +225,6 @@ export function VotingPulse({
             label="points handed out"
           />
         </div>
-        {pulse.judges > 0 && (
-          <p className="mt-3 text-center text-sm text-purple-200">
-            ⚖️ {pulse.judges} judges have filled in {pulse.scorecards}{" "}
-            scorecards so far.
-          </p>
-        )}
       </div>
       {voting && <FeelingLucky />}
     </section>

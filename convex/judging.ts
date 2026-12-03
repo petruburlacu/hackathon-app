@@ -16,6 +16,7 @@ import {
   MAX_NOTE_LENGTH,
   totalDeduction,
   rankByAverage,
+  sharedRanks,
   summariseScores,
   type ScoreSummary,
 } from "../lib/judging";
@@ -80,6 +81,8 @@ export const listCandidates = query({
         return {
           userId: profile.userId,
           displayName: profile.displayName || "Unnamed participant",
+          // Admin-only: helps tell apart people with the same or no display name.
+          companyEmail: profile.companyEmail ?? null,
           teamName: team?.name ?? null,
           isJudge: judgeById.has(profile.userId),
           technical: judgeById.get(profile.userId)?.technical === true,
@@ -263,7 +266,7 @@ export type JudgeScoreDetail = Omit<
 > & { judgeName: string; final: number };
 
 export type JudgingResultRow = {
-  rank: number;
+  rank: string;
   submissionId: Id<"submissions">;
   title: string;
   teamName: string;
@@ -317,22 +320,28 @@ export const results = query({
           submissionId: submission._id,
           title: submission.title,
           teamName: team?.name ?? "Unknown team",
-          summary: summariseScores(mine),
+          summary: summariseScores(
+            mine.map((score) => ({
+              ...score,
+              technicalJudge: technicalIds.has(score.judgeId),
+            })),
+          ),
           technicalJudges: mine.filter((s) => technicalIds.has(s.judgeId))
             .length,
           scores: scores.sort((a, b) => a.judgeName.localeCompare(b.judgeName)),
         };
       }),
     );
-    const ranked: JudgingResultRow[] = rankByAverage(rows).map(
-      (row, index) => ({
-        rank: index + 1,
-        ...row,
-      }),
-    );
+    const sorted = rankByAverage(rows);
+    const ranks = sharedRanks(sorted.map((row) => row.summary.averageFinal));
+    const ranked: JudgingResultRow[] = sorted.map((row, index) => ({
+      rank: ranks[index],
+      ...row,
+    }));
 
     const progress = await Promise.all(
       judges.map(async (judge) => ({
+        userId: judge.userId,
         judgeName: await nameOf(judge.userId),
         scored: counted.filter((s) => s.judgeId === judge.userId).length,
         technical: judge.technical === true,

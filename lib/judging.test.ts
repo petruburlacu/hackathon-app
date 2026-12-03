@@ -11,6 +11,7 @@ import {
   MAX_CORE_TOTAL,
   rankByAverage,
   sectionDeduction,
+  sharedRanks,
   summariseScores,
   totalDeduction,
 } from "./judging";
@@ -94,13 +95,14 @@ describe("summariseScores", () => {
         collaboration: 2,
         business: 5,
         checks: [{ key: "cost", deduction: 2 }],
+        technicalJudge: true,
       },
     ]);
     expect(summary).toEqual({
       judgeCount: 2,
-      averageFinal: 10,
+      averageFinal: 9,
       averageCore: 11,
-      averageDeduction: 1,
+      averageDeduction: 2,
       averages: { viability: 4, collaboration: 3, business: 4 },
     });
   });
@@ -198,5 +200,48 @@ describe("judgeNav", () => {
   it("returns null when everything is scored", () => {
     const done = rows.map((r) => ({ ...r, final: r.isMine ? null : 9 }));
     expect(judgeNav(done, "a").nextUnscored).toBeNull();
+  });
+});
+
+describe("summariseScores fairness", () => {
+  it("averages technical deductions over technical judges only", () => {
+    const twelve = { viability: 4, collaboration: 4, business: 4 };
+    const plain = summariseScores([
+      { ...twelve },
+      { ...twelve },
+      {
+        ...twelve,
+        technicalJudge: true,
+        checks: [{ key: "cost", deduction: 2 }],
+      },
+    ]);
+    // core 12, market 0, technical 2 (one technical judge) → 10
+    expect(plain.averageFinal).toBe(10);
+    expect(plain.averageDeduction).toBe(2);
+  });
+
+  it("averages market deductions over every judge who scored", () => {
+    const summary = summariseScores([
+      {
+        viability: 5,
+        collaboration: 5,
+        business: 5,
+        checks: [{ key: "buildVsBuy", deduction: 2 }],
+      },
+      { viability: 5, collaboration: 5, business: 5 },
+    ]);
+    expect(summary.averageFinal).toBe(14);
+  });
+});
+
+describe("sharedRanks", () => {
+  it("marks ties and leaves unscored blank", () => {
+    expect(sharedRanks([12, 11, 11, 9, null])).toEqual([
+      "1",
+      "=2",
+      "=2",
+      "4",
+      "–",
+    ]);
   });
 });

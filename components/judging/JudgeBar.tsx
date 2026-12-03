@@ -31,6 +31,9 @@ export function JudgeBar({ nav }: { nav: JudgeNav }) {
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
+        <a href="#scorecard" className={`${linkClass} lg:hidden`}>
+          Score this project ↓
+        </a>
         {nav.prev && (
           <Link href={href(nav.prev)} className={linkClass}>
             ← Previous

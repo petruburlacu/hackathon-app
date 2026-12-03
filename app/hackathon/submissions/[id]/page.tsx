@@ -80,17 +80,6 @@ export default function SubmissionReadPage() {
                   {submission.tagline}
                 </p>
               </header>
-              {voting && (
-                <section
-                  aria-label="Your points for this project"
-                  className="rounded-xl border border-yellow-400/30 bg-black/40 p-4"
-                >
-                  <PointButtons
-                    submissionId={submission._id}
-                    isMine={submission.isMine}
-                  />
-                </section>
-              )}
               {submission.idea && (
                 <details className="rounded-xl border border-cyan-400/20 bg-black/30 p-4 text-sm">
                   <summary className="cursor-pointer text-cyan-200">
@@ -113,9 +102,27 @@ export default function SubmissionReadPage() {
                   <p className="text-gray-400">This write-up is empty.</p>
                 )}
               </div>
+              {voting && (
+                <section
+                  aria-label="Your public ballot"
+                  className="rounded-xl border border-yellow-400/30 bg-black/40 p-4"
+                >
+                  <p className="mb-2 text-sm font-semibold text-yellow-300">
+                    🗳️ Your public ballot for 1st place. This is separate from
+                    your judge scorecard.
+                  </p>
+                  <PointButtons
+                    submissionId={submission._id}
+                    isMine={submission.isMine}
+                  />
+                </section>
+              )}
             </article>
             {/* Pinned beside the write-up on wide screens so judges can score while they read. */}
-            <aside className="mt-5 lg:sticky lg:top-[9.5rem] lg:mt-0 lg:max-h-[calc(100vh-10.5rem)] lg:overflow-y-auto">
+            <aside
+              id="scorecard"
+              className="mt-5 scroll-mt-36 lg:sticky lg:top-[9.5rem] lg:mt-0 lg:max-h-[calc(100vh-10.5rem)] lg:overflow-y-auto"
+            >
               <JudgeScorecard
                 submissionId={submission._id}
                 isMine={submission.isMine}

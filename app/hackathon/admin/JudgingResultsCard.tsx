@@ -29,17 +29,17 @@ export function JudgingResultsCard() {
         ) : (
           <>
             <p className="text-xs text-gray-500">
-              Ranked by average final score: core /{MAX_CORE_TOTAL} minus any
-              check deductions, averaged across the judges who scored each
-              project. &quot;Tech&quot; counts the technical judges (🛠) who
-              scored it: with none, it had no chance of technical deductions.
-              Admins only.
+              Ranked by average core score /{MAX_CORE_TOTAL}, minus the average
+              market deduction (all judges who scored it) and the average
+              technical deduction (technical judges 🛠 only). &quot;Tech&quot;
+              counts those technical judges. &quot;=&quot; marks a tie. Admins
+              only.
             </p>
             {data.judges.length > 0 && (
               <div className="flex flex-wrap gap-2 text-xs">
                 {data.judges.map((judge) => (
                   <span
-                    key={judge.judgeName}
+                    key={judge.userId}
                     className="rounded-full bg-black/30 px-3 py-1 text-cyan-200"
                   >
                     {judge.judgeName}

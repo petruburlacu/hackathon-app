@@ -272,12 +272,26 @@ function mean(values: readonly number[]): number | null {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function summariseScores(rows: readonly ScoreRow[]): ScoreSummary {
+// Each part is averaged over the judges who could give it, so a project isn't penalised just
+// because more technical judges happened to review it.
+export function summariseScores(
+  rows: readonly (ScoreRow & { technicalJudge?: boolean })[],
+): ScoreSummary {
+  const core = mean(rows.map(coreTotal));
+  const market = mean(
+    rows.map((row) => sectionDeduction(row.checks, "market")),
+  );
+  const technical = mean(
+    rows
+      .filter((row) => row.technicalJudge)
+      .map((row) => sectionDeduction(row.checks, "technical")),
+  );
+  const deduction = core === null ? null : (market ?? 0) + (technical ?? 0);
   return {
     judgeCount: rows.length,
-    averageFinal: mean(rows.map(finalScore)),
-    averageCore: mean(rows.map(coreTotal)),
-    averageDeduction: mean(rows.map((row) => totalDeduction(row.checks))),
+    averageFinal: core === null ? null : Math.max(0, core - (deduction ?? 0)),
+    averageCore: core,
+    averageDeduction: deduction,
     averages:
       rows.length === 0
         ? null
@@ -287,6 +301,19 @@ export function summariseScores(rows: readonly ScoreRow[]): ScoreSummary {
             business: mean(rows.map((row) => row.business))!,
           },
   };
+}
+
+// Equal averages share a rank ("=1"), so a tie is visible rather than broken alphabetically.
+export function sharedRanks(values: readonly (number | null)[]): string[] {
+  return values.map((value) => {
+    if (value === null) return "–";
+    const first = values.findIndex(
+      (v) => v !== null && Math.abs(v - value) < 1e-9,
+    );
+    const tied =
+      values.filter((v) => v !== null && Math.abs(v - value) < 1e-9).length > 1;
+    return `${tied ? "=" : ""}${first + 1}`;
+  });
 }
 
 // Unscored submissions sink to the bottom; ties fall back to title so the order is stable.

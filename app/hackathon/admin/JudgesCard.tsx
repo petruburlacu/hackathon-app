@@ -38,8 +38,10 @@ export function JudgesCard() {
   const technicalCount = judges.filter((j) => j.technical).length;
   const term = search.trim().toLowerCase();
   const matches = term
-    ? (candidates ?? []).filter((c) =>
-        c.displayName.toLowerCase().includes(term),
+    ? (candidates ?? []).filter(
+        (c) =>
+          c.displayName.toLowerCase().includes(term) ||
+          (c.companyEmail ?? "").toLowerCase().includes(term),
       )
     : [];
 
@@ -102,7 +104,7 @@ export function JudgesCard() {
               ))}
             </div>
             <Input
-              placeholder="Search people by display name to add a judge"
+              placeholder="Search people by name or email to add a judge"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="bg-black/20 border-cyan-400/30 text-white"
@@ -123,6 +125,7 @@ export function JudgesCard() {
                       {person.displayName}
                       <span className="ml-2 text-gray-400">
                         {person.teamName ? `· ${person.teamName}` : "· no team"}
+                        {person.companyEmail && ` · ${person.companyEmail}`}
                       </span>
                     </span>
                     {person.isJudge ? (
