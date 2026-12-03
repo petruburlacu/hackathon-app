@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import { ballotSlots } from "@/lib/ballot";
 import type { Phase } from "@/lib/eventPhase";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 const CARD =
   "rounded-xl border border-cyan-400/20 bg-black/40 p-4 backdrop-blur-xs sm:p-5";
 
-function Countdown({ until }: { until: number }) {
+function Countdown({ until, label }: { until: number; label: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -35,7 +36,7 @@ function Countdown({ until }: { until: number }) {
   return (
     <div className={cn(CARD, "text-center")}>
       <p className="text-sm uppercase tracking-widest text-pink-300">
-        ⏳ Voting closes in
+        ⏳ {label}
       </p>
       <div
         className="mt-2 flex justify-center gap-2 sm:gap-4"
@@ -187,44 +188,131 @@ function FeelingLucky() {
   );
 }
 
+function Progress({
+  title,
+  done,
+  total,
+  unit,
+}: {
+  title: string;
+  done: number;
+  total: number;
+  unit: string;
+}) {
+  const percent = turnoutPercent(done, total);
+  return (
+    <div className={CARD}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-semibold text-yellow-300">{title}</p>
+        <p className="font-mono text-cyan-200">
+          {done} of {total} {unit}
+        </p>
+      </div>
+      <div
+        className="mt-3 h-4 overflow-hidden rounded-full bg-black/50"
+        role="progressbar"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={title}
+      >
+        <div
+          className="h-full rounded-full bg-linear-to-r from-cyan-400 via-purple-400 to-pink-400 transition-all"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function RoleMix({ devs, nonDevs }: { devs: number; nonDevs: number }) {
+  const total = devs + nonDevs;
+  if (total === 0) return null;
+  const devShare = Math.round((devs / total) * 100);
+  return (
+    <div className={CARD}>
+      <p className="font-semibold text-yellow-300">🤝 Who&apos;s building</p>
+      <div className="mt-3 flex h-4 overflow-hidden rounded-full" aria-hidden>
+        <div className="bg-blue-500" style={{ width: `${devShare}%` }} />
+        <div className="bg-pink-500" style={{ width: `${100 - devShare}%` }} />
+      </div>
+      <p className="mt-2 text-sm text-cyan-100">
+        💻 {devs} developers · 🎨 {nonDevs} non-developers. Every role counts!
+      </p>
+    </div>
+  );
+}
+
+export function NumbersGrid({
+  pulse,
+}: {
+  pulse: NonNullable<FunctionReturnType<typeof api.dashboard.pulse>>;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <Stat emoji="🙋" value={pulse.people} label="people signed up" />
+      <Stat emoji="🧑‍💻" value={pulse.builders} label="people building" />
+      <Stat emoji="👥" value={pulse.teams} label="teams" />
+      <Stat emoji="🚀" value={pulse.submissions} label="projects submitted" />
+      <Stat emoji="💡" value={pulse.ideas} label="ideas pitched" />
+      {pulse.voters > 0 ? (
+        <Stat emoji="🎯" value={pulse.pointsGiven} label="points handed out" />
+      ) : (
+        <Stat emoji="👍" value={pulse.ideaUpvotes} label="idea upvotes" />
+      )}
+    </div>
+  );
+}
+
 export function VotingPulse({
   phase,
+  submissionsCloseAt,
   votingClosesAt,
 }: {
   phase: Phase;
+  submissionsCloseAt: number;
   votingClosesAt: number;
 }) {
   const pulse = useQuery(api.dashboard.pulse);
   if (!pulse) return null;
   const voting = phase === "voting";
+  const building = phase === "submissions";
 
   return (
     <section aria-label="Hackathon in numbers" className="space-y-4">
-      {voting && <Countdown until={votingClosesAt} />}
+      {building && (
+        <Countdown until={submissionsCloseAt} label="Submissions close in" />
+      )}
+      {voting && <Countdown until={votingClosesAt} label="Voting closes in" />}
       <div className="grid gap-4 md:grid-cols-2">
         {voting && <MyBallot />}
-        <Turnout voters={pulse.voters} people={pulse.people} />
+        {(voting || phase === "closed") && (
+          <Turnout voters={pulse.voters} people={pulse.people} />
+        )}
+        {building && (
+          <Progress
+            title="📝 Write-ups in"
+            done={pulse.teamsSubmitted}
+            total={pulse.teams}
+            unit="teams"
+          />
+        )}
+        {building && <RoleMix devs={pulse.devs} nonDevs={pulse.nonDevs} />}
       </div>
       <div>
         <h2 className="mb-3 text-center font-mono text-xl font-bold text-yellow-400 sm:text-2xl">
           📊 Hackathon in numbers
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat
-            emoji="🚀"
-            value={pulse.submissions}
-            label="projects submitted"
-          />
-          <Stat emoji="🧑‍💻" value={pulse.builders} label="people building" />
-          <Stat emoji="👥" value={pulse.teams} label="teams" />
-          <Stat emoji="💡" value={pulse.ideas} label="ideas pitched" />
-          <Stat emoji="🗳️" value={pulse.voters} label="voters so far" />
-          <Stat
-            emoji="🎯"
-            value={pulse.pointsGiven}
-            label="points handed out"
-          />
-        </div>
+        <NumbersGrid pulse={pulse} />
+        {pulse.topIdea && (
+          <p className="mt-3 text-center text-sm text-cyan-100">
+            💡 Most-loved idea:{" "}
+            <span className="font-semibold text-yellow-300">
+              {pulse.topIdea.title}
+            </span>{" "}
+            ({pulse.topIdea.votes} upvotes)
+          </p>
+        )}
       </div>
       {voting && <FeelingLucky />}
     </section>

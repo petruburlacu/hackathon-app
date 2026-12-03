@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HackathonCountdown } from "@/components/HackathonCountdown";
+import { HomeNumbers } from "@/components/dashboard/HomeNumbers";
 import { PersonIcon, RocketIcon, StarIcon } from "@radix-ui/react-icons";
 import { MAX_TEAM_SIZE } from "@/lib/event";
 import { JudgingCriteria } from "@/components/judging/JudgingCriteria";
@@ -97,6 +98,7 @@ export const HackathonHome = () => {
         <div className="mb-16 flex justify-center">
           <div className="w-full max-w-4xl">
             <HackathonCountdown />
+            <HomeNumbers />
           </div>
         </div>
 

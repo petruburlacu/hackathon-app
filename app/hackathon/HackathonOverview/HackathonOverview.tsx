@@ -237,8 +237,12 @@ export function HackathonOverview({ hackathonUser }: { hackathonUser: HackathonU
 
         {phase && times && <PhaseHero phase={phase} times={times} hasTeam={hasTeam} />}
 
-        {times && (phase === "voting" || phase === "closed") && (
-          <VotingPulse phase={phase} votingClosesAt={times.votingClosesAt} />
+        {times && phase && phase !== "before" && (
+          <VotingPulse
+            phase={phase}
+            submissionsCloseAt={times.submissionsCloseAt}
+            votingClosesAt={times.votingClosesAt}
+          />
         )}
 
         <LatestAnnouncement />
