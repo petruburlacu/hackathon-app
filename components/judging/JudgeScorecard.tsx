@@ -21,6 +21,7 @@ import {
   SCORE_VALUES,
   coreTotal,
   sectionDeduction,
+  sectionOf,
   totalDeduction,
   type BuiltFromScratch,
   type CheckEntry,
@@ -154,7 +155,9 @@ function CheckSectionFields({
   draft,
   onCheck,
   onBuiltFromScratch,
+  defaultOpen,
 }: {
+  defaultOpen: boolean;
   section: CheckSection;
   draft: Draft;
   onCheck: (key: string, patch: CheckDraft) => void;
@@ -162,7 +165,10 @@ function CheckSectionFields({
 }) {
   const taken = sectionDeduction(checksFrom(draft), section.key);
   return (
-    <details className="rounded-lg border border-cyan-400/20 bg-black/20 p-4">
+    <details
+      open={defaultOpen}
+      className="rounded-lg border border-cyan-400/20 bg-black/20 p-4"
+    >
       <summary className="cursor-pointer font-semibold text-cyan-200">
         {section.label} (optional)
         {taken > 0 && (
@@ -268,10 +274,12 @@ function ScorecardForm({
   submissionId,
   saved,
   nextId,
+  technical,
 }: {
   submissionId: Id<"submissions">;
   saved: Doc<"judgeScores"> | null;
   nextId: string | null;
+  technical: boolean;
 }) {
   const router = useRouter();
   const saveScore = useMutation(api.judging.saveScore);
@@ -289,7 +297,10 @@ function ScorecardForm({
     viability !== undefined &&
     collaboration !== undefined &&
     business !== undefined;
-  const checks = checksFrom(draft);
+  // A judge switched to non-technical can't save technical checks any more.
+  const checks = checksFrom(draft).filter(
+    (check) => technical || sectionOf(check.key) !== "technical",
+  );
   const deduction = totalDeduction(checks);
   const core = complete
     ? coreTotal({ viability, collaboration, business })
@@ -347,9 +358,18 @@ function ScorecardForm({
         />
       ))}
 
-      {CHECK_SECTIONS.map((section) => (
+      {technical && (
+        <p className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 p-3 text-sm text-cyan-100">
+          🛠 You&apos;re a technical judge: please also fill in the Technical
+          Check below, using the GitHub repo.
+        </p>
+      )}
+      {CHECK_SECTIONS.filter(
+        (section) => technical || section.key !== "technical",
+      ).map((section) => (
         <CheckSectionFields
           key={section.key}
+          defaultOpen={technical && section.key === "technical"}
           section={section}
           draft={draft}
           onCheck={(key, patch) =>
@@ -426,10 +446,12 @@ export function JudgeScorecard({
   submissionId,
   isMine,
   nextId,
+  technical,
 }: {
   submissionId: Id<"submissions">;
   isMine: boolean;
   nextId: string | null;
+  technical: boolean;
 }) {
   const saved = useQuery(api.judging.myScore, { submissionId });
 
@@ -458,6 +480,7 @@ export function JudgeScorecard({
           submissionId={submissionId}
           saved={saved}
           nextId={nextId}
+          technical={technical}
         />
       )}
     </section>

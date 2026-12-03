@@ -173,6 +173,8 @@ export default defineSchema({
   judges: defineTable({
     userId: v.id("users"),
     addedAt: v.number(),
+    // Technical judges also get the Technical Check; undefined means non-technical.
+    technical: v.optional(v.boolean()),
   }).index("by_user", ["userId"]),
 
   // Private to the judge who wrote it and to admins.

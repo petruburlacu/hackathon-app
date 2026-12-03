@@ -120,6 +120,7 @@ export default function SubmissionReadPage() {
                 submissionId={submission._id}
                 isMine={submission.isMine}
                 nextId={nav?.nextUnscored ?? null}
+                technical={viewer?.isTechnicalJudge === true}
               />
             </aside>
           </div>

@@ -83,6 +83,7 @@ export const viewer = query({
       username,
       isAdmin: isAdminUsername(username),
       isJudge: judge !== null,
+      isTechnicalJudge: judge?.technical === true,
     };
   },
 });

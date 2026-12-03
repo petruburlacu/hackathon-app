@@ -102,7 +102,6 @@ describe("summariseScores", () => {
       averageCore: 11,
       averageDeduction: 1,
       averages: { viability: 4, collaboration: 3, business: 4 },
-      technicalReviewers: 1,
     });
   });
 
@@ -113,7 +112,6 @@ describe("summariseScores", () => {
       averageCore: null,
       averageDeduction: null,
       averages: null,
-      technicalReviewers: 0,
     });
   });
 });

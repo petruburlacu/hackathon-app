@@ -23,6 +23,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 export default function JudgingPage() {
   const sheet = useQuery(api.judging.myScoresheet);
+  const viewer = useQuery(api.users.viewer);
   const times = useQuery(api.eventClock.getEventTimes);
   const phase = useEventPhase(times);
 
@@ -57,6 +58,11 @@ export default function JudgingPage() {
         <h1 className="font-mono text-2xl font-bold text-yellow-400 sm:text-3xl">
           ⚖️ Judging
         </h1>
+        <p className="inline-block rounded-full bg-purple-500/30 px-3 py-1 text-sm text-purple-100">
+          {viewer?.isTechnicalJudge
+            ? "🛠 You're a technical judge: score the criteria and fill in the Technical Check."
+            : "You're a non-technical judge: score the criteria, and the market check if you have a view."}
+        </p>
         <p className="text-cyan-100">
           {phase === "voting"
             ? `Judging is open until ${formatUkDayTime(times.votingClosesAt)}.`

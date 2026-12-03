@@ -31,9 +31,9 @@ export function JudgingResultsCard() {
             <p className="text-xs text-gray-500">
               Ranked by average final score: core /{MAX_CORE_TOTAL} minus any
               check deductions, averaged across the judges who scored each
-              project. &quot;Tech&quot; counts the judges who filled in the
-              technical check: a project with none had no chance of technical
-              deductions. Admins only.
+              project. &quot;Tech&quot; counts the technical judges (🛠) who
+              scored it: with none, it had no chance of technical deductions.
+              Admins only.
             </p>
             {data.judges.length > 0 && (
               <div className="flex flex-wrap gap-2 text-xs">
@@ -42,7 +42,9 @@ export function JudgingResultsCard() {
                     key={judge.judgeName}
                     className="rounded-full bg-black/30 px-3 py-1 text-cyan-200"
                   >
-                    {judge.judgeName}: {judge.scored}/{data.submissionCount}
+                    {judge.judgeName}
+                    {judge.technical && " 🛠"}: {judge.scored}/
+                    {data.submissionCount}
                   </span>
                 ))}
               </div>
@@ -168,9 +170,7 @@ export function JudgingResultsCard() {
                       <td className="py-2 pr-3 font-mono">
                         {row.summary.judgeCount}
                       </td>
-                      <td className="py-2 font-mono">
-                        {row.summary.technicalReviewers}
-                      </td>
+                      <td className="py-2 font-mono">{row.technicalJudges}</td>
                     </tr>
                   ))}
                 </tbody>

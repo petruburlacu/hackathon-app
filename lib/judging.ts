@@ -205,6 +205,10 @@ const SECTION_OF = new Map<string, CheckSection>(
   ),
 );
 
+export function sectionOf(key: string): CheckSectionKey | undefined {
+  return SECTION_OF.get(key)?.key;
+}
+
 export function isCheckKey(key: string): boolean {
   return SECTION_OF.has(key);
 }
@@ -261,8 +265,6 @@ export type ScoreSummary = {
   averageCore: number | null;
   averageDeduction: number | null;
   averages: CoreScores | null;
-  // How many judges filled in at least one technical check: rankings are fairer when every project has one.
-  technicalReviewers: number;
 };
 
 function mean(values: readonly number[]): number | null {
@@ -284,11 +286,6 @@ export function summariseScores(rows: readonly ScoreRow[]): ScoreSummary {
             collaboration: mean(rows.map((row) => row.collaboration))!,
             business: mean(rows.map((row) => row.business))!,
           },
-    technicalReviewers: rows.filter((row) =>
-      (row.checks ?? []).some(
-        (check) => SECTION_OF.get(check.key)?.key === "technical",
-      ),
-    ).length,
   };
 }
 

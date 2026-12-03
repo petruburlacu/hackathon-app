@@ -12,6 +12,7 @@ import {
   isDeduction,
   isScore,
   judgeOrder,
+  sectionOf,
   MAX_NOTE_LENGTH,
   totalDeduction,
   rankByAverage,
@@ -20,23 +21,27 @@ import {
 } from "../lib/judging";
 import { sanitizeMultilineText } from "../lib/sanitizeText";
 
+async function getJudge(ctx: QueryCtx, userId: Id<"users">) {
+  return await ctx.db
+    .query("judges")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+}
+
 export async function isJudge(
   ctx: QueryCtx,
   userId: Id<"users">,
 ): Promise<boolean> {
-  const row = await ctx.db
-    .query("judges")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .first();
-  return row !== null;
+  return (await getJudge(ctx, userId)) !== null;
 }
 
-async function requireJudge(ctx: QueryCtx): Promise<Id<"users">> {
+async function requireJudge(ctx: QueryCtx): Promise<Doc<"judges">> {
   const userId = await requireUserId(ctx);
-  if (!(await isJudge(ctx, userId))) {
+  const judge = await getJudge(ctx, userId);
+  if (!judge) {
     throw new ConvexError("Only judges can do this");
   }
-  return userId;
+  return judge;
 }
 
 async function requireAdmin(ctx: QueryCtx): Promise<Id<"users">> {
@@ -68,7 +73,7 @@ export const listCandidates = query({
       ctx.db.query("hackathonUsers").collect(),
       ctx.db.query("judges").collect(),
     ]);
-    const judgeIds = new Set(judges.map((judge) => judge.userId));
+    const judgeById = new Map(judges.map((judge) => [judge.userId, judge]));
     const rows = await Promise.all(
       profiles.map(async (profile) => {
         const team = profile.teamId ? await ctx.db.get(profile.teamId) : null;
@@ -76,7 +81,8 @@ export const listCandidates = query({
           userId: profile.userId,
           displayName: profile.displayName || "Unnamed participant",
           teamName: team?.name ?? null,
-          isJudge: judgeIds.has(profile.userId),
+          isJudge: judgeById.has(profile.userId),
+          technical: judgeById.get(profile.userId)?.technical === true,
         };
       }),
     );
@@ -87,7 +93,11 @@ export const listCandidates = query({
 });
 
 export const setJudge = mutation({
-  args: { userId: v.id("users"), isJudge: v.boolean() },
+  args: {
+    userId: v.id("users"),
+    isJudge: v.boolean(),
+    technical: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     const existing = await ctx.db
@@ -98,7 +108,11 @@ export const setJudge = mutation({
       await ctx.db.insert("judges", {
         userId: args.userId,
         addedAt: Date.now(),
+        technical: args.technical ?? false,
       });
+    }
+    if (args.isJudge && existing && args.technical !== undefined) {
+      await ctx.db.patch(existing._id, { technical: args.technical });
     }
     // Their scores stay, so re-adding a judge brings their work back.
     if (!args.isJudge && existing) {
@@ -176,7 +190,8 @@ export const saveScore = mutation({
     comments: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const judgeId = await requireJudge(ctx);
+    const judge = await requireJudge(ctx);
+    const judgeId = judge.userId;
     const now = Date.now();
     const times = await loadEventTimes(ctx);
     if (now < times.submissionsCloseAt) {
@@ -196,6 +211,11 @@ export const saveScore = mutation({
       }
       if (!isDeduction(check.deduction)) {
         throw new ConvexError("A check can take off 0, 1 or 2 points");
+      }
+      if (!judge.technical && sectionOf(check.key) === "technical") {
+        throw new ConvexError(
+          "Only technical judges can fill in the technical check",
+        );
       }
       seen.add(check.key);
     }
@@ -248,6 +268,7 @@ export type JudgingResultRow = {
   title: string;
   teamName: string;
   summary: ScoreSummary;
+  technicalJudges: number;
   scores: JudgeScoreDetail[];
 };
 
@@ -270,6 +291,9 @@ export const results = query({
 
     // Scores by someone no longer a judge stay out of the results.
     const judgeIds = new Set(judges.map((judge) => judge.userId));
+    const technicalIds = new Set(
+      judges.filter((judge) => judge.technical).map((judge) => judge.userId),
+    );
     const counted = allScores.filter((score) => judgeIds.has(score.judgeId));
 
     const rows = await Promise.all(
@@ -294,6 +318,8 @@ export const results = query({
           title: submission.title,
           teamName: team?.name ?? "Unknown team",
           summary: summariseScores(mine),
+          technicalJudges: mine.filter((s) => technicalIds.has(s.judgeId))
+            .length,
           scores: scores.sort((a, b) => a.judgeName.localeCompare(b.judgeName)),
         };
       }),
@@ -309,6 +335,7 @@ export const results = query({
       judges.map(async (judge) => ({
         judgeName: await nameOf(judge.userId),
         scored: counted.filter((s) => s.judgeId === judge.userId).length,
+        technical: judge.technical === true,
       })),
     );
     return {
