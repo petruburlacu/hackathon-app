@@ -10,12 +10,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { plural } from "@/lib/plural";
+import { passwordErrorMessage } from "@/lib/password";
 
 type Issued = { tempPassword: string; sessionsRevoked: number };
 
 export function ResetPasswordCard() {
   const adminResetPassword = useMutation(api.users.adminResetPassword);
   const [username, setUsername] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
@@ -23,7 +25,20 @@ export function ResetPasswordCard() {
   const handleReset = async () => {
     setIsResetting(true);
     try {
-      setIssued(await adminResetPassword({ username: username.trim() }));
+      const result = await adminResetPassword({
+        username: username.trim(),
+        adminPassword,
+      });
+      setAdminPassword("");
+      if (!result.success) {
+        toast.error(
+          result.userError.error === "RATE_LIMITED"
+            ? passwordErrorMessage(result.userError)
+            : "Your password is incorrect",
+        );
+        return;
+      }
+      setIssued(result);
       setUsername("");
       toast.success("Password reset");
     } catch (error) {
@@ -53,8 +68,8 @@ export function ResetPasswordCard() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!username.trim()) {
-              toast.error("Enter a username");
+            if (!username.trim() || !adminPassword) {
+              toast.error("Enter the username and your own password");
               return;
             }
             setIssued(null);
@@ -69,6 +84,17 @@ export function ResetPasswordCard() {
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="off"
               placeholder="Exact username the person signs in with"
+              className="bg-black/20 border-cyan-400/30 text-white placeholder:text-gray-400"
+            />
+          </label>
+          <label className="flex-1 space-y-1 text-sm">
+            <span className="text-yellow-300 font-semibold">Your password</span>
+            <Input
+              type="password"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              autoComplete="current-password"
+              placeholder="Confirm it's you"
               className="bg-black/20 border-cyan-400/30 text-white placeholder:text-gray-400"
             />
           </label>
@@ -116,6 +142,7 @@ export function ResetPasswordCard() {
         <div className="text-xs text-gray-500">
           There&apos;s no email delivery, so this is how people who forgot their
           password get back in. Their current password stops working at once.
+          Other admins&apos; passwords can&apos;t be reset here.
         </div>
       </CardContent>
       <ConfirmDialog
@@ -127,8 +154,13 @@ export function ResetPasswordCard() {
         onConfirm={handleReset}
       >
         <p>
+          Reset the password of{" "}
+          <code className="font-mono text-yellow-300">{username.trim()}</code>?
+        </p>
+        <p>
           Their current password stops working and they&apos;re signed out
-          everywhere. You&apos;ll get a temporary password to give them.
+          everywhere. You&apos;ll get a temporary password to give them. Only do
+          this once you&apos;ve confirmed who is asking.
         </p>
       </ConfirmDialog>
     </Card>

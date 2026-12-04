@@ -98,13 +98,46 @@ export const viewer = query({
 // No email provider, so an admin resets a forgotten password and hands the
 // temporary one over out-of-band. All of the user's sessions are revoked.
 export const adminResetPassword = mutation({
-  args: { username: v.string() },
-  returns: v.object({ tempPassword: v.string(), sessionsRevoked: v.number() }),
-  handler: async (ctx, { username }) => {
+  args: { username: v.string(), adminPassword: v.string() },
+  returns: v.union(
+    v.object({
+      success: v.literal(true),
+      tempPassword: v.string(),
+      sessionsRevoked: v.number(),
+    }),
+    v.object({
+      success: v.literal(false),
+      userError: v.union(
+        v.object({ error: v.literal("INVALID_CREDENTIALS") }),
+        v.object({
+          error: v.literal("RATE_LIMITED"),
+          retryAfterMs: v.number(),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, { username, adminPassword }) => {
     const adminId = await getAuthUserId(ctx);
     if (adminId === null || !(await isAdmin(ctx, adminId))) {
       throw new ConvexError("Admin access required");
     }
+    // Step-up auth: a stolen admin session alone must not be able to take
+    // over accounts. Failures are returned, not thrown: throwing would roll
+    // back the rate limiter's token and allow unlimited guesses.
+    const verified = await ctx.runMutation(
+      components.authPassword.public.verifyPassword,
+      { userId: adminId, password: adminPassword },
+    );
+    if (!verified.success) {
+      return {
+        success: false as const,
+        userError:
+          verified.userError.error === "RATE_LIMITED"
+            ? verified.userError
+            : { error: "INVALID_CREDENTIALS" as const },
+      };
+    }
+
     const userId = await ctx.runQuery(
       components.authUsername.public.getUserIdByUsername,
       { username: username.trim() },
@@ -116,6 +149,13 @@ export const adminResetPassword = mutation({
       throw new ConvexError(
         "Use Change password on your Profile for your own account",
       );
+    }
+    const targetUsername = await ctx.runQuery(
+      components.authUsername.public.getUsername,
+      { userId },
+    );
+    if (isAdminUsername(targetUsername)) {
+      throw new ConvexError("Admin passwords can't be reset here");
     }
 
     const tempPassword = generateTempPassword((n) =>
@@ -148,6 +188,10 @@ export const adminResetPassword = mutation({
     console.log(
       `Security: admin ${adminId} reset the password of user ${userId}, revoked ${revoked.length} sessions`,
     );
-    return { tempPassword, sessionsRevoked: revoked.length };
+    return {
+      success: true as const,
+      tempPassword,
+      sessionsRevoked: revoked.length,
+    };
   },
 });
