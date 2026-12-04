@@ -133,9 +133,10 @@ export function ChangePasswordCard({ username }: { username: string | null }) {
                 type="password"
                 autoComplete={autoComplete}
                 value={fields[name]}
-                onChange={(e) =>
-                  setFields((prev) => ({ ...prev, [name]: e.target.value }))
-                }
+                onChange={(e) => {
+                  setFields((prev) => ({ ...prev, [name]: e.target.value }));
+                  setErrors((prev) => ({ ...prev, [name]: undefined }));
+                }}
                 aria-invalid={errors[name] ? true : undefined}
                 aria-describedby={errors[name] ? `${name}-error` : undefined}
                 placeholder={
