@@ -11,6 +11,7 @@ import { DEFAULT_MIN_PASSWORD_LENGTH } from "@convex-dev/auth/methods/username-p
 import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
 import { safeNextPath } from "@/lib/safeNext";
+import { passwordErrorMessage } from "@/lib/password";
 import { useState } from "react";
 
 export default function SignInPage() {
@@ -76,21 +77,11 @@ export default function SignInPage() {
         toast.error("Invalid username or password");
         return;
       case "RATE_LIMITED":
-        toast.error(
-          `Too many attempts. Try again in ${Math.ceil(userError.retryAfterMs / 1000)}s`,
-        );
-        return;
       case "PASSWORD_TOO_SHORT":
-        toast.error(`Password must be at least ${userError.minimumLength} characters`);
-        return;
       case "PASSWORD_TOO_LONG":
-        toast.error(`Password must be at most ${userError.maximumLength} characters`);
-        return;
       case "PASSWORD_TOO_COMMON":
-        toast.error("This password is too common. Please choose a different one");
-        return;
       case "PASSWORD_HAS_SURROUNDING_WHITESPACE":
-        toast.error("Password can't start or end with whitespace");
+        toast.error(passwordErrorMessage(userError));
         return;
       case "USERNAME_TOO_SHORT":
       case "USERNAME_TOO_LONG":
