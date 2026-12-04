@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { roleBadgeClass, roleLabel } from "@/lib/roleLabel";
 import { plural } from "@/lib/plural";
+import { ChangePasswordCard } from "./ChangePasswordCard";
 
 export default function ProfilePage() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -201,6 +202,8 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
           )}
+
+          <ChangePasswordCard username={viewer.username} />
 
           {/* Session Management */}
           <Card className="bg-black/40 backdrop-blur-xs border-cyan-400/20">

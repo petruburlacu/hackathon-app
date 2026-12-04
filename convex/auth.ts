@@ -5,10 +5,13 @@ import { components, internal } from "./_generated/api";
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;
 
-export const { signUpWithUsernamePassword, signInWithUsernamePassword } =
-  setupUsernamePassword(auth, {
-    component: components.authPassword,
-    usernameComponent: components.authUsername,
-  }).attachUserCallbacks({
-    createUser: internal.users.createUser,
-  });
+export const {
+  signUpWithUsernamePassword,
+  signInWithUsernamePassword,
+  changePassword,
+} = setupUsernamePassword(auth, {
+  component: components.authPassword,
+  usernameComponent: components.authUsername,
+}).attachUserCallbacks({
+  createUser: internal.users.createUser,
+});

@@ -1,8 +1,15 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { v } from "convex/values";
+import { DEFAULT_MIN_PASSWORD_LENGTH } from "@convex-dev/auth/methods/username-password";
+import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, query, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
+import { generateTempPassword } from "../lib/password";
 
 // Unset means no admins: a built-in default username could be claimed by
 // whoever signs up with it first.
@@ -84,6 +91,107 @@ export const viewer = query({
       isAdmin: isAdminUsername(username),
       isJudge: judge !== null,
       isTechnicalJudge: judge?.technical === true,
+    };
+  },
+});
+
+// No email provider, so an admin resets a forgotten password and hands the
+// temporary one over out-of-band. All of the user's sessions are revoked.
+export const adminResetPassword = mutation({
+  args: { username: v.string(), adminPassword: v.string() },
+  returns: v.union(
+    v.object({
+      success: v.literal(true),
+      tempPassword: v.string(),
+      sessionsRevoked: v.number(),
+    }),
+    v.object({
+      success: v.literal(false),
+      userError: v.union(
+        v.object({ error: v.literal("INVALID_CREDENTIALS") }),
+        v.object({
+          error: v.literal("RATE_LIMITED"),
+          retryAfterMs: v.number(),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, { username, adminPassword }) => {
+    const adminId = await getAuthUserId(ctx);
+    if (adminId === null || !(await isAdmin(ctx, adminId))) {
+      throw new ConvexError("Admin access required");
+    }
+    // Step-up auth: a stolen admin session alone must not be able to take
+    // over accounts. Failures are returned, not thrown: throwing would roll
+    // back the rate limiter's token and allow unlimited guesses.
+    const verified = await ctx.runMutation(
+      components.authPassword.public.verifyPassword,
+      { userId: adminId, password: adminPassword },
+    );
+    if (!verified.success) {
+      return {
+        success: false as const,
+        userError:
+          verified.userError.error === "RATE_LIMITED"
+            ? verified.userError
+            : { error: "INVALID_CREDENTIALS" as const },
+      };
+    }
+
+    const userId = await ctx.runQuery(
+      components.authUsername.public.getUserIdByUsername,
+      { username: username.trim() },
+    );
+    if (userId === null) {
+      throw new ConvexError("No account with that username");
+    }
+    if (userId === adminId) {
+      throw new ConvexError(
+        "Use Change password on your Profile for your own account",
+      );
+    }
+    const targetUsername = await ctx.runQuery(
+      components.authUsername.public.getUsername,
+      { userId },
+    );
+    if (isAdminUsername(targetUsername)) {
+      throw new ConvexError("Admin passwords can't be reset here");
+    }
+
+    const tempPassword = generateTempPassword((n) =>
+      crypto.getRandomValues(new Uint8Array(n)),
+    );
+    const result = await ctx.runMutation(
+      components.authPassword.public._internal_dangerous_setPassword,
+      {
+        userId,
+        password: tempPassword,
+        minimumLength: DEFAULT_MIN_PASSWORD_LENGTH,
+      },
+    );
+    if (!result.success) {
+      throw new Error(
+        `Generated temp password rejected: ${result.userError.error}`,
+      );
+    }
+
+    const sessions = await ctx.runQuery(components.auth.public.listSessions, {
+      userId,
+    });
+    const revoked = await ctx.runMutation(
+      components.auth.public.revokeSessions,
+      {
+        sessionIds: sessions.map((session) => session.sessionId),
+      },
+    );
+
+    console.log(
+      `Security: admin ${adminId} reset the password of user ${userId}, revoked ${revoked.length} sessions`,
+    );
+    return {
+      success: true as const,
+      tempPassword,
+      sessionsRevoked: revoked.length,
     };
   },
 });
