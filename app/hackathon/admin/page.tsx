@@ -14,6 +14,7 @@ import { HackathonNav } from "@/components/HackathonNav";
 import { Id } from "@/convex/_generated/dataModel";
 import { EventClockCard, TestModeNotice } from "./EventClockCard";
 import { ReopenTeamCard } from "./ReopenTeamCard";
+import { ResetPasswordCard } from "./ResetPasswordCard";
 import { ExportResultsCard } from "./ExportResultsCard";
 import { JudgesCard } from "./JudgesCard";
 import { JudgingResultsCard } from "./JudgingResultsCard";
@@ -245,6 +246,8 @@ export default function AdminPage() {
           <ExportResultsCard />
 
           <JudgesCard />
+
+          <ResetPasswordCard />
 
           <JudgingResultsCard />
 
