@@ -275,69 +275,74 @@ export type JudgingResultRow = {
   scores: JudgeScoreDetail[];
 };
 
+export async function loadJudgingRows(ctx: QueryCtx) {
+  const [submissions, judges, allScores] = await Promise.all([
+    ctx.db.query("submissions").collect(),
+    ctx.db.query("judges").collect(),
+    ctx.db.query("judgeScores").collect(),
+  ]);
+  const names = new Map<Id<"users">, string>();
+  const nameOf = async (userId: Id<"users">) => {
+    if (!names.has(userId)) {
+      names.set(userId, await displayNameOf(ctx, userId));
+    }
+    return names.get(userId)!;
+  };
+
+  // Scores by someone no longer a judge stay out of the results.
+  const judgeIds = new Set(judges.map((judge) => judge.userId));
+  const technicalIds = new Set(
+    judges.filter((judge) => judge.technical).map((judge) => judge.userId),
+  );
+  const counted = allScores.filter((score) => judgeIds.has(score.judgeId));
+
+  const rows = await Promise.all(
+    submissions.map(async (submission) => {
+      const team = await ctx.db.get(submission.teamId);
+      const mine = counted.filter((s) => s.submissionId === submission._id);
+      const scores = await Promise.all(
+        mine.map(async (score) => ({
+          viability: score.viability,
+          collaboration: score.collaboration,
+          business: score.business,
+          checks: score.checks,
+          builtFromScratch: score.builtFromScratch,
+          comments: score.comments,
+          final: finalScore(score),
+          updatedAt: score.updatedAt,
+          judgeName: await nameOf(score.judgeId),
+        })),
+      );
+      return {
+        submissionId: submission._id,
+        title: submission.title,
+        teamName: team?.name ?? "Unknown team",
+        summary: summariseScores(
+          mine.map((score) => ({
+            ...score,
+            technicalJudge: technicalIds.has(score.judgeId),
+          })),
+        ),
+        technicalJudges: mine.filter((s) => technicalIds.has(s.judgeId)).length,
+        scores: scores.sort((a, b) => a.judgeName.localeCompare(b.judgeName)),
+      };
+    }),
+  );
+  const sorted = rankByAverage(rows);
+  const ranks = sharedRanks(sorted.map((row) => row.summary.averageFinal));
+  const ranked: JudgingResultRow[] = sorted.map((row, index) => ({
+    rank: ranks[index],
+    ...row,
+  }));
+  return { submissions, judges, counted, nameOf, rows: ranked };
+}
+
 export const results = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    const [submissions, judges, allScores] = await Promise.all([
-      ctx.db.query("submissions").collect(),
-      ctx.db.query("judges").collect(),
-      ctx.db.query("judgeScores").collect(),
-    ]);
-    const names = new Map<Id<"users">, string>();
-    const nameOf = async (userId: Id<"users">) => {
-      if (!names.has(userId)) {
-        names.set(userId, await displayNameOf(ctx, userId));
-      }
-      return names.get(userId)!;
-    };
-
-    // Scores by someone no longer a judge stay out of the results.
-    const judgeIds = new Set(judges.map((judge) => judge.userId));
-    const technicalIds = new Set(
-      judges.filter((judge) => judge.technical).map((judge) => judge.userId),
-    );
-    const counted = allScores.filter((score) => judgeIds.has(score.judgeId));
-
-    const rows = await Promise.all(
-      submissions.map(async (submission) => {
-        const team = await ctx.db.get(submission.teamId);
-        const mine = counted.filter((s) => s.submissionId === submission._id);
-        const scores = await Promise.all(
-          mine.map(async (score) => ({
-            viability: score.viability,
-            collaboration: score.collaboration,
-            business: score.business,
-            checks: score.checks,
-            builtFromScratch: score.builtFromScratch,
-            comments: score.comments,
-            final: finalScore(score),
-            updatedAt: score.updatedAt,
-            judgeName: await nameOf(score.judgeId),
-          })),
-        );
-        return {
-          submissionId: submission._id,
-          title: submission.title,
-          teamName: team?.name ?? "Unknown team",
-          summary: summariseScores(
-            mine.map((score) => ({
-              ...score,
-              technicalJudge: technicalIds.has(score.judgeId),
-            })),
-          ),
-          technicalJudges: mine.filter((s) => technicalIds.has(s.judgeId))
-            .length,
-          scores: scores.sort((a, b) => a.judgeName.localeCompare(b.judgeName)),
-        };
-      }),
-    );
-    const sorted = rankByAverage(rows);
-    const ranks = sharedRanks(sorted.map((row) => row.summary.averageFinal));
-    const ranked: JudgingResultRow[] = sorted.map((row, index) => ({
-      rank: ranks[index],
-      ...row,
-    }));
+    const { submissions, judges, counted, nameOf, rows } =
+      await loadJudgingRows(ctx);
 
     const progress = await Promise.all(
       judges.map(async (judge) => ({
@@ -348,7 +353,7 @@ export const results = query({
       })),
     );
     return {
-      rows: ranked,
+      rows,
       submissionCount: submissions.length,
       judges: progress.sort((a, b) => a.judgeName.localeCompare(b.judgeName)),
     };
