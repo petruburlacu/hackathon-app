@@ -74,10 +74,13 @@ function requireValidOrder(times: EventTimes) {
   }
 }
 
-async function saveEventTimes(ctx: MutationCtx, times: ClockFields) {
+export async function saveSettings(
+  ctx: MutationCtx,
+  fields: ClockFields | { judgesChoiceRevealed: boolean },
+) {
   const existing = await ctx.db.query("settings").first();
   if (existing) {
-    await ctx.db.patch(existing._id, { ...times, updatedAt: Date.now() });
+    await ctx.db.patch(existing._id, { ...fields, updatedAt: Date.now() });
     return existing._id;
   }
   // Mirror the env fallbacks createIdea/createTeam use when no settings doc exists.
@@ -90,7 +93,7 @@ async function saveEventTimes(ctx: MutationCtx, times: ClockFields) {
       (process.env.ENABLE_TEAM_SUBMISSIONS ??
         process.env.NEXT_PUBLIC_ENABLE_TEAM_SUBMISSIONS ??
         "true") !== "false",
-    ...times,
+    ...fields,
     updatedAt: Date.now(),
   });
 }
@@ -100,7 +103,7 @@ export const updateEventTimes = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     requireValidOrder(args);
-    return await saveEventTimes(ctx, args);
+    return await saveSettings(ctx, args);
   },
 });
 
@@ -110,7 +113,7 @@ export const saveEventDates = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     requireValidOrder(args);
-    return await saveEventTimes(ctx, {
+    return await saveSettings(ctx, {
       ...args,
       officialEventStartAt: args.eventStartAt,
       officialSubmissionsCloseAt: args.submissionsCloseAt,
@@ -123,7 +126,7 @@ export const resetToEventDates = mutation({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    return await saveEventTimes(ctx, await loadEventDates(ctx));
+    return await saveSettings(ctx, await loadEventDates(ctx));
   },
 });
 
@@ -138,6 +141,6 @@ export const jumpToPhase = mutation({
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    return await saveEventTimes(ctx, testPhaseTimes(args.phase, Date.now()));
+    return await saveSettings(ctx, testPhaseTimes(args.phase, Date.now()));
   },
 });

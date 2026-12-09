@@ -40,7 +40,7 @@ export function ExportResultsCard() {
       <CardContent className="flex items-center justify-between gap-4">
         <div className="text-xs text-gray-500">
           Current points leaderboard: rank, team, title, total points and voter
-          count.
+          count, plus prize eligibility and the prize standings rank and points.
         </div>
         <Button
           size="sm"

@@ -328,6 +328,27 @@ export function rankByAverage<
   });
 }
 
+// Judges' Choice goes to the single top eligible project; a tie at the top is left for organisers to settle.
+export function judgesChoiceWinner<
+  T extends { submissionId: string; summary: ScoreSummary },
+>(
+  rows: readonly T[],
+  ineligible: ReadonlySet<string>,
+): { submissionId: T["submissionId"] } | { tiedAtTop: true } | null {
+  const scored = rows.filter(
+    (row) =>
+      !ineligible.has(row.submissionId) && row.summary.averageFinal !== null,
+  );
+  if (scored.length === 0) return null;
+  const top = Math.max(...scored.map((row) => row.summary.averageFinal!));
+  const leaders = scored.filter(
+    (row) => Math.abs(row.summary.averageFinal! - top) < 1e-9,
+  );
+  return leaders.length === 1
+    ? { submissionId: leaders[0].submissionId }
+    : { tiedAtTop: true };
+}
+
 export function formatAverage(value: number | null): string {
   return value === null ? "–" : value.toFixed(1);
 }
