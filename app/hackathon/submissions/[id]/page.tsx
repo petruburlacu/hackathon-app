@@ -85,7 +85,9 @@ export default function SubmissionReadPage() {
                   {submission.teamName}
                   {submission.isMine && " · your team"}
                 </p>
-                {submission.prizeIneligible && <PrizeIneligibleBadge />}
+                {submission.prizeIneligible && (
+                  <PrizeIneligibleBadge focusable />
+                )}
                 <p className="pt-1 text-lg text-gray-100">
                   {submission.tagline}
                 </p>
@@ -164,7 +166,7 @@ export default function SubmissionReadPage() {
               {submission.teamName}
               {submission.isMine && " · your team"}
             </p>
-            {submission.prizeIneligible && <PrizeIneligibleBadge />}
+            {submission.prizeIneligible && <PrizeIneligibleBadge focusable />}
             <p className="pt-1 text-lg text-gray-100">{submission.tagline}</p>
           </header>
           {voting && (
