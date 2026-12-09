@@ -5,11 +5,10 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { LeaderboardRow } from "@/convex/leaderboard";
+import { PrizeIneligibleBadge } from "@/components/submission/PrizeIneligibleBadge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEventPhase } from "@/lib/useEventPhase";
 import { formatUkDayTime } from "@/lib/ukTime";
-
-const MEDALS: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉" };
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -66,13 +65,20 @@ function Thumbnail({ row }: { row: LeaderboardRow }) {
 function BoardRow({
   row,
   topTotal,
+  hasPrizeStandings,
 }: {
   row: LeaderboardRow;
   topTotal: number;
+  hasPrizeStandings: boolean;
 }) {
   const width = topTotal > 0 ? (row.totalPoints / topTotal) * 100 : 0;
   // Everyone ties for 1st before the first vote; a row of gold medals reads as a result.
   const hasPoints = row.totalPoints > 0;
+  // Only 1st place wins a prize; once anything is ineligible, the prize standings decide it.
+  const isFirst = hasPrizeStandings
+    ? row.prize?.rank === 1 && row.prize.points > 0
+    : row.rank === 1 && hasPoints;
+  const medalInRankColumn = isFirst && !hasPrizeStandings;
   return (
     <li>
       <Link
@@ -82,17 +88,18 @@ function BoardRow({
         <div className="w-10 shrink-0 text-center">
           <span className="sr-only">
             {hasPoints ? `Rank ${row.rank}` : "No points yet"}
+            {isFirst && ", 1st place"}
           </span>
-          {!hasPoints ? (
+          {medalInRankColumn ? (
+            <span aria-hidden="true" className="text-3xl">
+              🥇
+            </span>
+          ) : !hasPoints ? (
             <span
               aria-hidden="true"
               className="text-lg font-bold font-mono text-gray-500"
             >
               –
-            </span>
-          ) : MEDALS[row.rank] ? (
-            <span aria-hidden="true" className="text-3xl">
-              {MEDALS[row.rank]}
             </span>
           ) : (
             <span
@@ -103,13 +110,25 @@ function BoardRow({
             </span>
           )}
         </div>
-        <Thumbnail row={row} />
+        <div className={hasPrizeStandings ? "hidden sm:block" : undefined}>
+          <Thumbnail row={row} />
+        </div>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="min-w-0">
             <div className="truncate font-bold text-yellow-300">
               {row.title}
             </div>
             <div className="truncate text-sm text-gray-400">{row.teamName}</div>
+            {(row.judgesChoice || row.prizeIneligible) && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {row.judgesChoice && (
+                  <span className="inline-flex max-w-full items-center rounded-md border border-yellow-400/50 bg-yellow-400/10 px-2.5 py-0.5 text-xs font-semibold text-yellow-200 sm:rounded-full sm:whitespace-nowrap">
+                    ⚖️ Judges&apos; Choice
+                  </span>
+                )}
+                {row.prizeIneligible && <PrizeIneligibleBadge />}
+              </div>
+            )}
           </div>
           <div className="h-2 rounded-full bg-white/10 overflow-hidden">
             <div
@@ -118,14 +137,31 @@ function BoardRow({
             />
           </div>
         </div>
-        <div className="w-20 shrink-0 text-right">
-          <div className="text-2xl font-bold font-mono text-white">
+        <div
+          className={`${hasPrizeStandings ? "w-14 sm:w-20" : "w-20"} shrink-0 text-right`}
+        >
+          <div className="text-xl sm:text-2xl font-bold font-mono text-white">
             {row.totalPoints}
           </div>
           <div className="text-xs text-gray-400">
             {row.voterCount} {row.voterCount === 1 ? "voter" : "voters"}
           </div>
         </div>
+        {hasPrizeStandings && (
+          <div className="w-16 sm:w-24 shrink-0 text-right">
+            <div className="text-xl sm:text-2xl font-bold font-mono text-yellow-300">
+              {isFirst && (
+                <span aria-hidden="true" className="mr-1">
+                  🥇
+                </span>
+              )}
+              {row.prize?.points ?? "–"}
+            </div>
+            <div className="text-xs text-gray-400">
+              {row.prize ? `prize #${row.prize.rank}` : "no prize"}
+            </div>
+          </div>
+        )}
       </Link>
     </li>
   );
@@ -156,7 +192,12 @@ export function Leaderboard() {
   }
 
   const isFinal = phase === "closed";
-  const topTotal = board[0]?.totalPoints ?? 0;
+  const topTotal = board.rows[0]?.totalPoints ?? 0;
+  const prizeTie = board.rows.some(
+    (row, i, rows) =>
+      row.prize !== null &&
+      rows.some((other, j) => j !== i && other.prize?.rank === row.prize!.rank),
+  );
 
   return (
     <Shell>
@@ -177,17 +218,27 @@ export function Leaderboard() {
               </span>
             )}
           </div>
-          {board.length === 0 ? (
+          {board.hasPrizeStandings && (
+            <p className="text-sm text-gray-400">
+              Some projects are not prize-eligible. Votes are the points as
+              cast. Prize is the same ballots recounted without those projects:
+              each choice moves up one place for every ineligible choice ranked
+              above it. 🥇 marks 1st place.
+              {prizeTie && " Tied projects share a prize rank."}
+            </p>
+          )}
+          {board.rows.length === 0 ? (
             <p className="py-8 text-center text-cyan-200">
               No submissions yet.
             </p>
           ) : (
             <ol className="space-y-2 sm:space-y-3">
-              {board.map((row) => (
+              {board.rows.map((row) => (
                 <BoardRow
                   key={row.submissionId}
                   row={row}
                   topTotal={topTotal}
+                  hasPrizeStandings={board.hasPrizeStandings}
                 />
               ))}
             </ol>

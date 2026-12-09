@@ -80,6 +80,7 @@ export const getSubmissionPage = query({
         ? { title: idea.title, description: idea.description }
         : undefined,
       isMine: myTeamId !== undefined && summary.teamId === myTeamId,
+      prizeIneligible: summary.prizeIneligible === true,
     };
   },
 });

@@ -6,6 +6,7 @@ import { useQuery } from "convex/react";
 import type { JSONContent } from "@tiptap/react";
 import { api } from "@/convex/_generated/api";
 import { HackathonNav } from "@/components/HackathonNav";
+import { PrizeIneligibleBadge } from "@/components/submission/PrizeIneligibleBadge";
 import { SubmissionReader } from "@/components/submission/SubmissionReader";
 import { BallotBar } from "@/components/voting/BallotBar";
 import { Cover } from "@/components/voting/Cover";
@@ -84,6 +85,7 @@ export default function SubmissionReadPage() {
                   {submission.teamName}
                   {submission.isMine && " · your team"}
                 </p>
+                {submission.prizeIneligible && <PrizeIneligibleBadge />}
                 <p className="pt-1 text-lg text-gray-100">
                   {submission.tagline}
                 </p>
@@ -162,6 +164,7 @@ export default function SubmissionReadPage() {
               {submission.teamName}
               {submission.isMine && " · your team"}
             </p>
+            {submission.prizeIneligible && <PrizeIneligibleBadge />}
             <p className="pt-1 text-lg text-gray-100">{submission.tagline}</p>
           </header>
           {voting && (

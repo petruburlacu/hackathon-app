@@ -426,6 +426,47 @@ export const adminReopenTeam = mutation({
   },
 });
 
+async function requireAdminId(ctx: QueryCtx): Promise<Id<"users">> {
+  const userId = await requireUserId(ctx);
+  if (!(await isAdmin(ctx, userId))) {
+    throw new ConvexError("Admin access required");
+  }
+  return userId;
+}
+
+export const listForEligibility = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdminId(ctx);
+    const submissions = await ctx.db.query("submissions").collect();
+    const rows = await Promise.all(
+      submissions.map(async (submission) => ({
+        submissionId: submission._id,
+        title: submission.title,
+        teamName: (await ctx.db.get(submission.teamId))?.name ?? "Unknown team",
+        prizeIneligible: submission.prizeIneligible === true,
+      })),
+    );
+    return rows.sort((a, b) =>
+      a.title.localeCompare(b.title, "en", { sensitivity: "base" }),
+    );
+  },
+});
+
+export const setPrizeEligible = mutation({
+  args: { submissionId: v.id("submissions"), eligible: v.boolean() },
+  handler: async (ctx, args) => {
+    await requireAdminId(ctx);
+    const submission = await ctx.db.get(args.submissionId);
+    if (!submission) {
+      throw new ConvexError("Submission not found");
+    }
+    await ctx.db.patch(submission._id, {
+      prizeIneligible: args.eligible ? undefined : true,
+    });
+  },
+});
+
 export async function deleteSubmissionCascade(ctx: MutationCtx, teamId: Id<"teams">): Promise<void> {
   const lock = await getLockByTeam(ctx, teamId);
   if (lock) {

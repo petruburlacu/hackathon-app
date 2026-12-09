@@ -111,6 +111,7 @@ export default defineSchema({
     officialEventStartAt: v.optional(v.number()),
     officialSubmissionsCloseAt: v.optional(v.number()),
     officialVotingClosesAt: v.optional(v.number()),
+    judgesChoiceRevealed: v.optional(v.boolean()),
   }),
 
   // Kept small: the gallery and leaderboard subscribe to this table.
@@ -121,6 +122,8 @@ export default defineSchema({
     coverImageId: v.optional(v.id("_storage")),
     savedBy: v.id("users"),
     savedAt: v.number(),
+    // Set by organisers after speaking to the team; absent means eligible.
+    prizeIneligible: v.optional(v.boolean()),
   }).index("by_team", ["teamId"]),
 
   // Split from `submissions` so a vote doesn't re-run the gallery and read-page queries.

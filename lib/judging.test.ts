@@ -8,6 +8,7 @@ import {
   isScore,
   judgeNav,
   judgeOrder,
+  judgesChoiceWinner,
   MAX_CORE_TOTAL,
   rankByAverage,
   sectionDeduction,
@@ -243,5 +244,45 @@ describe("sharedRanks", () => {
       "4",
       "–",
     ]);
+  });
+});
+
+describe("judgesChoiceWinner", () => {
+  const row = (submissionId: string, averageFinal: number | null) => ({
+    submissionId,
+    summary: { ...summariseScores([]), averageFinal },
+  });
+
+  it("picks the single highest final average", () => {
+    expect(
+      judgesChoiceWinner(
+        [row("A", 9), row("B", 12), row("C", null)],
+        new Set(),
+      ),
+    ).toEqual({ submissionId: "B" });
+  });
+
+  it("skips submissions that are not prize-eligible", () => {
+    expect(
+      judgesChoiceWinner([row("A", 9), row("B", 12)], new Set(["B"])),
+    ).toEqual({ submissionId: "A" });
+  });
+
+  it("reports a tie at the top instead of picking one", () => {
+    expect(
+      judgesChoiceWinner([row("A", 12), row("B", 12), row("C", 9)], new Set()),
+    ).toEqual({ tiedAtTop: true });
+  });
+
+  it("ignores an ineligible submission when checking for a tie", () => {
+    expect(
+      judgesChoiceWinner([row("A", 12), row("B", 12)], new Set(["A"])),
+    ).toEqual({ submissionId: "B" });
+  });
+
+  it("returns null when no eligible submission has been scored", () => {
+    expect(
+      judgesChoiceWinner([row("A", null), row("B", 12)], new Set(["B"])),
+    ).toBeNull();
   });
 });
